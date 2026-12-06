@@ -17,8 +17,16 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <esp_psram.h>
-#include <esp_private/esp_psram_extram.h>
+/* The upstream NuttX ESP32-P4 arch uses these exact three Espressif HAL
+ * functions; their signatures were checked against the pinned
+ * esp-hal-3rdparty cf95a27f2aa263d77c7a8d7f56007abfc899fc47 headers.
+ * The public ESP-IDF headers transitively include sdkconfig.h, which is
+ * intentionally NOT an NuttX app header. Avoid pulling ESP-IDF's configuration
+ * into this isolated application. The symbols are provided by NuttX arch/HAL,
+ * never replaced by local stubs in a physical build. */
+extern bool esp_psram_is_initialized(void);
+extern uintptr_t esp_psram_extram_vaddr_start(void);
+extern uintptr_t esp_psram_extram_vaddr_end(void);
 #include "bsd_board_psram.h"
 
 static int mapped_psram(uintptr_t *lo, uintptr_t *hi)

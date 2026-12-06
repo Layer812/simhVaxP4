@@ -167,3 +167,7 @@ R7 native GCC revealed missing host resolver API in stock SIMH sim_sock.c. R8 re
 ## R9: Pinned HAL PSRAM headers (2026-12-07)
 
 R8 cross-compile advanced to 58/62 app TUs; the next single fatal error was the app-level `esp_psram.h` include path. R9 provides explicit, fail-closed include paths for the pinned NuttX `esp-hal-3rdparty/components/esp_psram/include` and `esp_common/include`, including a CMake regression fixture. No R80 source modification, no Flash, SD, or COM9 writes. Native full link remains pending successful Actions.
+
+## R10: NuttX PSRAM ABI without ESP-IDF sdkconfig (2026-12-07)
+
+R9 cross-compile exposed the next HAL-header dependency: Espressif `esp_compiler.h` includes `sdkconfig.h`, which is intentionally absent from NuttX app builds. R10 avoids the ESP-IDF header chain and declares only the three exact vetted PSRAM functions used by the ESP32-P4 board adapter; symbol implementations must still come from the pinned NuttX arch/HAL at final link. No fake sdkconfig.h, no private HAL implementation or allocator fallback. See docs/R10_PSRAM_ABI_JA.md.
