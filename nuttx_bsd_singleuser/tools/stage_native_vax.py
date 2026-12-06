@@ -47,6 +47,24 @@ def patch_cpu(text: str) -> str:
         raise ValueError('ESP32 timer dependency remains')
     if text.count('t_stat sim_instr (void)') != 1:
         raise ValueError('R80 CPU interpreter root changed')
+    # KA630 INITMEMSIZE is 16 MiB. Native NuttX must never silently
+    # allocate this guest RAM through ordinary internal-RAM calloc.
+    # CPU SET MEM temporarily requires two live allocations.
+    text = unique_replace(
+        text,
+        '    M = (uint32 *) calloc (((uint32) MEMSIZE) >> 2, sizeof (uint32));',
+        '    M = (uint32 *) bsd_vax_guest_ram_calloc(((uint32) MEMSIZE) >> 2, sizeof (uint32));')
+    text = unique_replace(
+        text,
+        'nM = (uint32 *) calloc (uval >> 2, sizeof (uint32));',
+        'nM = (uint32 *) bsd_vax_guest_ram_calloc(uval >> 2, sizeof (uint32));')
+    text = unique_replace(text, 'free (M);', '(void)bsd_vax_guest_ram_free(M);')
+    # Insertion under existing two header lines is harmless and guarded by
+    # the same unique source anchors as the R80 CPU port.
+    text = unique_replace(text, '#include "bsd_vax_monotonic.h"',
+                          '#include "bsd_vax_monotonic.h"\n#include "bsd_vax_guest_ram.h"', 2)
+    if text.count('bsd_vax_guest_ram_calloc(') != 2:
+        raise ValueError('R80 guest RAM allocation paths changed')
     return text
 
 
