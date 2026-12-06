@@ -45,6 +45,7 @@ jobs:
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_native_vax_stage.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r8_sock_host.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r11_guestnet_host.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r12_spawn_host.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r7_native_workspace.py \
             --repo "$GITHUB_WORKSPACE/simhVaxP4" --nuttx "$GITHUB_WORKSPACE/nuttx" \
             --apps "$GITHUB_WORKSPACE/apps"

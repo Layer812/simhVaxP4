@@ -36,6 +36,7 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
     "${_simhbsd_port_root}/bsd_vax_guest_ram.c"
     "${_simhbsd_port_root}/bsd_board_psram_nuttx.c"
     "${_simhbsd_port_root}/bsd_nuttx_guestnet_disabled.c"
+    "${_simhbsd_port_root}/bsd_nuttx_spawn_disabled.c"
   )
   # Original R80 compiles its RQ controller as a SINGLE controller.
   set_source_files_properties("${SIMHP4_NUTTX_STAGE_DIR}/rq_nuttx.c"
@@ -47,7 +48,7 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
     message(FATAL_ERROR "R80 SIMH scp.c not found in pinned repo")
   endif()
   set_source_files_properties("${_simhbsd_scp}"
-    PROPERTIES COMPILE_DEFINITIONS "main=simhp4_scp_host_main")
+    PROPERTIES COMPILE_DEFINITIONS "main=simhp4_scp_host_main;system=simhp4_nuttx_system_disabled")
   set(_simhbsd_preinclude "${SIMHP4_NUTTX_REPO_DIR}/firmware/r80_fix28/full_project/components/simh_pdp7_probe/simhp4_vax630_esp_preinclude.h")
   if(NOT EXISTS "${_simhbsd_preinclude}")
     message(FATAL_ERROR "R80 RISC-V/SIMH namespace preinclude missing")

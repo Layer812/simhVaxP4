@@ -175,3 +175,7 @@ R9 cross-compile exposed the next HAL-header dependency: Espressif `esp_compiler
 ## R11: Native linker dependencies (2026-12-07)
 
 R10 was the first **real 47-source RISC-V compile PASS**. The first whole-NuttX link failed on native setjmp/longjmp, unused NSH /etc ROMFS image, R80 R71 guest-network callbacks, and sram_low overflow (+268,232 bytes). R11 adds CONFIG_ARCH_SETJMP_H=y (NuttX's genuine RISC-V assembly), disables default /etc ROMFS startup only, and supplies the ABI-compatible fail-closed guestnet functions for initial XQ/C6-disabled boot. CI reports largest low-SRAM map allocations on final link attempt; no memory section or core pinning guesses. [R11 details](docs/R11_LINKER_JA.md). NO FLASH, NO SD writes, no protected source edits.
+
+## R12: Host-SCP spawn blocked (2026-12-07)
+
+The R10 real linker log also showed `system()` unresolved in SIMH SCP's optional host SPAWN command. R12 redirects only scp.c's `system` via a per-source compile definition, and provides an explicit `ENOSYS`-returning denial function in the isolated NuttX app. No host process execution is allowed; **this does not disable the 4.3BSD guest shell**. R11's linker SRAM report is kept; native link and real guest boot are independent acceptance gates. NO FLASH, no SD writes, no COM9.
