@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+config EXAMPLES_SIMHP4_BSD
+    bool "SIMH MicroVAX II 4.3BSD single-user on Tab5"
+    default n
+    depends on ARCH_CHIP_ESP32P4 && BUILD_FLAT
+    help
+      Run the 4.3BSD Quasijarus guest through the real pinned R80 SIMH CPU,
+      with a read-only SD image and RAM-only guest writes. Requires an
+      explicit board-supplied external-PSRAM allocator/verifier.
+
+if EXAMPLES_SIMHP4_BSD
+config EXAMPLES_SIMHP4_BSD_PROGNAME
+    string "SIMH BSD application name"
+    default "simhbsd"
+config EXAMPLES_SIMHP4_BSD_PRIORITY
+    int "SIMH task priority"
+    default 100
+config EXAMPLES_SIMHP4_BSD_STACKSIZE
+    int "SIMH task stack size"
+    default 32768
+endif
