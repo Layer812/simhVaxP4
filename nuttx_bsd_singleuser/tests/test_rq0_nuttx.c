@@ -45,6 +45,8 @@ int main(void)
     assert(bsd_rq0_configure(entries,16,differences,8)==0);
     assert(bsd_rq0_attach(&rq_unit[0],"/no/other/path")==SCPE_ARG);
     assert(bsd_rq0_attach(&rq_unit[0],BSD_RQ0_IMAGE_PATH)==SCPE_OK);
+    assert(bsd_rq0_unconfigure()==-EBUSY);
+    assert(bsd_rq0_configure(entries,16,differences,8)==-EBUSY);
     assert((rq_unit[0].flags & UNIT_ATT)!=0);
     assert((rq_unit[0].flags & UNIT_RO)==0);
     assert(rq_unit[0].fileref==NULL && rq_unit[0].up8==NULL);
@@ -90,6 +92,11 @@ int main(void)
     assert(bsd_rq0_rdsect_a(&rq_unit[0],1,sample,&n,1,done)==SCPE_OK);
     assert(sample[0]==0x12 && bsd_rq0_dirty_count()==0);
     assert(bsd_rq0_detach(&rq_unit[0])==SCPE_OK);
+    assert(bsd_rq0_unconfigure()==0);
+    assert(bsd_rq0_unconfigure()==-EINVAL);
+    assert(bsd_rq0_attach(&rq_unit[0],BSD_RQ0_IMAGE_PATH)==SCPE_ARG);
+    assert(bsd_rq0_configure(entries,16,differences,8)==0);
+    assert(bsd_rq0_unconfigure()==0);
     assert(unlink(BSD_RQ0_IMAGE_PATH)==0);
     puts("PASS real RQ0 ABI shim: pristine O_RDONLY, RAM-COW, one callback, errors, delegate, reset/detach");
     return 0;
