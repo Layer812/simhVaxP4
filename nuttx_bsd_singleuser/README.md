@@ -80,11 +80,31 @@ The RQ0 adapter gained `bsd_rq0_unconfigure()` and refuses reconfiguration while
 
 **Host toolchain verification:** [`tests/run_rq0_runtime_host.py`](tests/run_rq0_runtime_host.py) compiles and runs under GCC with `-Wall -Wextra -Werror -Wconversion -pedantic -fsanitize=address,undefined` and passed missing/wrong disk, partial allocation failure, attach/detach failure, UAF protection and restart. **This is a host SIMH-ABI mock, not a native NuttX/VAX link or device test.** Five new Git source blobs have been verified byte-for-byte against the authored local files.
 
+## KA630 ROM single-user boot integration — Core0 session R3 (2026-12-06)
+
+The existing NuttX disk session now connects to an explicit, one-shot **single-user boot controller**. Source and host tests are committed in the same branch:
+
+- [Core0 guest startup/shutdown state machine](src/bsd_guest_session.c) and [public contract](src/bsd_guest_session.h): SD read-only disk preflight → external PSRAM → RQ0 attach after SIMH init → arm keyboard boot → require joined VAX CPU/worker before detach and PSRAM free. State-skipping and implicit multi-user fallback are forbidden.
+- [Portable ROM BDR/FIFO injector](src/simhp4_nuttx_singleuser.c): requires KA630 **5→4→3→8**, 250ms settling, exact 15 bytes `BOOT/R5:2 DUA0\r` with one actual FIFO dequeue acknowledgement per byte, and failure on timeout.
+- [NuttX POSIX boot supervisor](src/bsd_guest_boot_worker.c): separate 10ms `pthread` monitor using the [real VAX BDR/keyboard symbol port](src/bsd_vax_boot_port.c). This is not an ESP-IDF FreeRTOS task and never owns SDHOST.
+- [NuttX native mutex-protected keyboard FIFO](src/bsd_vax_keyboard_nuttx.c): 128-byte queue exports the verified legacy R80 host-keyboard API. Guest TTI must explicitly call `bsd_vax_keyboard_dequeue()`; it updates the actual dequeue/ACK counter.
+
+**Host verified:** The [end-to-end disk/boot test](tests/run_boot_lifecycle_host.py) compiled real host-side RQ0+COW and ROM policy, checked pristine file remained unmodified despite guest writes, guarded RAM lifetime, and passed one-shot 15-byte boot, error/fallback refusal and shutdown. The [actual POSIX worker + real FIFO test](tests/run_boot_worker_host.py) passed KA630 BDR simulation, producer/consumer ACK, worker join. The [FIFO test](tests/run_keyboard_host.py) passed 128-byte bounds/overflow. All three used GCC warnings-as-errors plus AddressSanitizer/UBSan on Linux. Git source bytes were verified for each new file.
+
+[Integration sequence and explicit gaps (Japanese)](docs/BOOT_LIFECYCLE_JA.md). **Still missing:** real NuttX native build of complete KA630 CPU/MMU/clock/ROM/TTY engine, board PSRAM allocator and actual guest TTI->FIFO consumer wiring, VAX execution task, real ROM and physical BSD shell. Host test uses a controlled *mocked BDR register and SIMH ABI*, not a real MicroVAX boot.
+
+```sh
+cd nuttx_bsd_singleuser
+python3 tests/run_boot_lifecycle_host.py
+python3 tests/run_boot_worker_host.py
+python3 tests/run_keyboard_host.py
+```
+
 ## Implementation and validation status
 
-This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **component-level** tests, not a NuttX/ESP32-P4 native build and **not yet wired to the RQ MSCP adapter**.
+This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **host-integrated component-level** tests with an RQ0/RAM-COW adapter and a simulated KA630 ROM status and FIFO. They do not constitute a NuttX/ESP32-P4 native build or real VAX CPU execution.
 
-**Missing until actual target integration:** NuttX workspace baseline selection and build config, board-specific proven PSRAM allocation callbacks, SIMH CPU/clock/TTY adaptation, **native compile/link and runtime invocation of the new Core0 session manager + staged RQ0 adapter**, boot ROM handoff, real console shell and board acceptance. The old ESP-IDF/FreeRTOS VAX build is not itself a NuttX port.
+**Missing until actual target integration:** NuttX workspace baseline selection and build config, board-specific proven PSRAM allocation callbacks, native CPU/MMU/clock/ROM/TTY port, VAX CPU task and TTI consumer wiring, **native compile/link and actual execution of the Core0 session + staged RQ0**, real ROM console handoff, real single-user root shell, board acceptance. The old ESP-IDF/FreeRTOS VAX build is not itself a NuttX port.
 
 ## Success criteria
 
