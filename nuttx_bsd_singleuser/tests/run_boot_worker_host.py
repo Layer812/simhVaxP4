@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory(prefix='simhp4_nuttx_supervisor_') as root:
          '-I',str(src),str(src/'bsd_guest_boot_worker.c'),
          str(src/'bsd_guest_session.c'),str(src/'bsd_vax_boot_port.c'),
          str(src/'simhp4_nuttx_singleuser.c'),
+         str(src/'bsd_vax_keyboard_nuttx.c'),
          str(BASE/'tests/test_boot_worker.c'),'-o',str(exe)]
     subprocess.run(cmd,check=True)
     subprocess.run([str(exe)],check=True)
