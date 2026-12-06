@@ -100,6 +100,20 @@ python3 tests/run_boot_worker_host.py
 python3 tests/run_keyboard_host.py
 ```
 
+## R4: R80 VAX CPU / CLK / TTY native source closure (2026-12-07)
+
+The R80 real source tree now has an **isolated, SHA-pinned NuttX CPU/console staging tool**. It does not create an ELF/BIN by itself. [Japanese implementation guide](docs/NATIVE_VAX_CPU_TTY_JA.md) documents exactly what is changed and what remains.
+
+- [Source staging tool](tools/stage_native_vax.py) reads the existing R80 `SOURCE_IMPORT_MANIFEST.json`, requires exact original SHA-256 for the translated units, and resolves the actual **32 machine + 15 SIMH runtime = 47 source** closure from historical `project/main/CMakeLists.txt`. Every unchanged historical source is also SHA-256 checked. Only the 8 known OS-specific source replacements are allowed; any discrepancy stops before publishing a generated output.
+- The protected **R80 derived VAX interpreter** is retained; only its host-only `esp_timer_get_time` statistics use [NuttX POSIX monotonic time](src/bsd_vax_monotonic.c). ESP_PLATFORM-guarded FreeRTOS optimizations are inactive; guest instructions and MMU/interrupt core are not stubbed.
+- The original `sim_console.c` gains a **NuttX-only** `sim_poll_kbd` path to consume a byte from the existing [mutex FIFO](src/bsd_vax_keyboard_nuttx.c) and return `SCPE_KFLAG|byte` to the original VAX TTI. TTO retains stock POSIX stdout. The stock VAX630 100Hz CLK device is compiled with the previously ESP-used host catch-up ACK policy while retaining guest-visible events/CSR.
+- For NuttX first shell, 11 KA630 devices (CPU/TLB/ROM/NVR/WTC/SYSD/QBA/CLK/TTI/TTO/RQ) are present at initial enumeration. XQ/C6 activation is deliberately deferred; R79 XQ source and historical fixes stay unchanged on the original branch.
+- Output is **one atomic new directory** with 5 generated R80 translation units (CPU, CLK, console, syslist, RQ), `NUTTX_VAX_SOURCE_CLOSURE.cmake` for the 47 original/ported sources, and a generated SHA-256 provenance manifest. The native NuttX `popen/pclose` ENOSYS management-command shim is [separate](src/bsd_nuttx_scp_spawn.c), never the old ESP-IDF `ESP_PLATFORM` shim.
+
+**Host verification:** [Native source gate test](tests/test_native_vax_stage.py) PASS for exact transformation anchors, original SHA safety, full 32+15 source mapping, modified-source and missing-file rejection. Independently inspected the eight historical Git source anchors and both original CMake source lists, all matching. [POSIX clock C test](tests/test_native_cpu_clock.c) PASS with GCC warnings-as-errors/UBSan. All 7 new Git blobs plus the two amended variants verified against original authored bytes.
+
+**Still pending:** full native NuttX application glue and cross-link against actual NuttX headers, confirmed external PSRAM allocator callback, VAX CPU task and RQ0 disk session startup, end-to-end ROM/TTY hardware acceptance, and BSD single-user shell. Do **not** interpret host staging, GCC tests, or the 47-source CMake list as a native Tab5 build PASS. Pyxel main/NET, known-good SIMH R80, Flash, NVS and SD remain untouched.
+
 ## Implementation and validation status
 
 This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **host-integrated component-level** tests with an RQ0/RAM-COW adapter and a simulated KA630 ROM status and FIFO. They do not constitute a NuttX/ESP32-P4 native build or real VAX CPU execution.
