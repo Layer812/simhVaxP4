@@ -53,6 +53,8 @@ The inherited R80 implementation needs SD writes to a pre-copied `QUASWORK.DSK`;
 - C6/SDIO raw hardware reference: [pyxelM5 C6 R15 FIX4](https://github.com/Layer812/pyxelM5/tree/main/contrib/nuttx/esp32p4_c6_sdio). It is an isolated RAM-only proof, **not** evidence of a complete NuttX Wi-Fi netdev.
 - Pyxel NET source snapshot: [pyxelM5 NET RUNTIME7](https://github.com/Layer812/pyxelM5/tree/main/contrib/nuttx/esp32p4_net_runtime7). Its NuttX lower-half is a **candidate**, not necessarily the actual working HTTPS path; neither current Pyxel main nor active NET work is modified here.
 
+**C6 provenance and isolation:** the exact hardware-confirmed Pyxel C6 R15 FIX4 reference, NuttX shared-SDHOST candidate, NET lower-half candidate and guest `qe0` frame-bridge obligations are mapped in [C6 source map / Japanese development notes](docs/C6_SOURCE_MAP_JA.md). This design intentionally does not modify Pyxel `main` or its in-flight NET branches.
+
 ## Implementation and validation status
 
 This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **component-level** tests, not a NuttX/ESP32-P4 native build and **not yet wired to the RQ MSCP adapter**.
