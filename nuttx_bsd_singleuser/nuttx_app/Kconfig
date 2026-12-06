@@ -2,7 +2,8 @@
 config EXAMPLES_SIMHP4_BSD
     bool "SIMH MicroVAX II 4.3BSD single-user on Tab5"
     default n
-    depends on ARCH_CHIP_ESP32P4 && BUILD_FLAT
+    depends on ARCH_CHIP_ESP32P4 && BUILD_FLAT && MM_KERNEL_HEAP
+    depends on ESPRESSIF_SPIRAM && ESPRESSIF_SPIRAM_USER_HEAP
     help
       Run the 4.3BSD Quasijarus guest through the real pinned R80 SIMH CPU,
       with a read-only SD image and RAM-only guest writes. Requires an

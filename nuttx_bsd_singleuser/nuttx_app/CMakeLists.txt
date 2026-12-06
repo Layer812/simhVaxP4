@@ -4,6 +4,12 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
   if(NOT CONFIG_BUILD_FLAT)
     message(FATAL_ERROR "SIMHP4 BSD needs NuttX flat build for in-process SIMH guest")
   endif()
+  # NuttX esp_allocateheap.c maps only PSRAM into the flat user heap
+  # when these options are enabled; kernel heap remains internal.
+  if(NOT CONFIG_MM_KERNEL_HEAP OR NOT CONFIG_ESPRESSIF_SPIRAM OR
+     NOT CONFIG_ESPRESSIF_SPIRAM_USER_HEAP)
+    message(FATAL_ERROR "SIMHP4 BSD requires NuttX PSRAM-only user heap (MM_KERNEL_HEAP + ESPRESSIF_SPIRAM + ESPRESSIF_SPIRAM_USER_HEAP)")
+  endif()
   if(NOT DEFINED SIMHP4_NUTTX_STAGE_DIR OR
      NOT EXISTS "${SIMHP4_NUTTX_STAGE_DIR}/NUTTX_VAX_SOURCE_CLOSURE.cmake")
     message(FATAL_ERROR "Run SHA-pinned stage_native_vax.py; supply SIMHP4_NUTTX_STAGE_DIR")
@@ -28,6 +34,7 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
     "${_simhbsd_port_root}/bsd_singleuser_boot.c"
     "${_simhbsd_port_root}/bsd_vax_monotonic.c"
     "${_simhbsd_port_root}/bsd_vax_guest_ram.c"
+    "${_simhbsd_port_root}/bsd_board_psram_nuttx.c"
   )
   # Original R80 compiles its RQ controller as a SINGLE controller.
   set_source_files_properties("${SIMHP4_NUTTX_STAGE_DIR}/rq_nuttx.c"

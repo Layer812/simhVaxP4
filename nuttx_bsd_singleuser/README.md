@@ -141,3 +141,17 @@ This folder includes **concrete portable code** and host regression tests for (1
 6. Only after runtime success, integrate the proven ST7123 GUI and then a properly isolated C6 stack; maintain the read-only production baselines.
 
 **No build/flash of NuttX VAX has yet been claimed. No SD write/format/erase is performed by these files.**
+
+## R6: NuttX ESP32-P4 external-PSRAM board hook (2026-12-07)
+
+The [R6 PSRAM board binding](docs/R6_BOARD_PSRAM_JA.md) adds a concrete
+strong `simhp4_board_psram` implementation backed by NuttX's
+PSRAM-only flat user heap and Espressif's runtime mapped-range APIs.
+The app now rejects builds without `MM_KERNEL_HEAP`,
+`ESPRESSIF_SPIRAM`, and `ESPRESSIF_SPIRAM_USER_HEAP`.
+The new adapter is compiled into the **isolated app only**.
+
+Mock ESP map / host GCC ASan+UBSan tests passed, including compiler rejection
+without the separate kernel heap. **No native NuttX cross-build, linker proof,
+physical PSRAM allocation, ROM diagnostics or BSD single-user `#` prompt
+yet. No flash, SD, COM9, Pyxel branch or R80 production edit.**
