@@ -33,9 +33,9 @@ py -3 tools\prepare_new_sd.py --source F:\build\tmp\quasdisk.dsk.xz --output-dir
 | Layer | Owned by | Initial policy |
 |---|---|---|
 | ESP32-P4 Core0 | NuttX | VAX execution, SD reads, guest TTY/input, management |
-| ESP32-P4 Core1 | optional Pyxel AMP graphics worker | Deferred; not needed for initial serial shell |
+| ESP32-P4 Core1 | unused initially; optional CPU-only offload later | No SDHOST ownership; retain Core0/NuttX device control |
 | SD slot 0 | known-good Pyxel NuttX SDMMC FIX10 interface | Read-only `/mnt/QUASDISK.DSK` |
-| RQ0 guest drive | ported SIMH RA82/MSCP | 512-byte sector reads from pristine file |
+| RQ0 guest drive | ported SIMH RA82/MSCP | Core0 NuttX disk worker + bounded RAM-COW; base reads from pristine file |
 | Guest writes | [`src/bsd_ramcow.c`](src/bsd_ramcow.c) | Bounded RAM-only sector COW; never write to the original file |
 | KA630 ROM console | [`src/bsd_singleuser_boot.c`](src/bsd_singleuser_boot.c) | One-shot `BOOT/R5:2 DUA0\r` after ROM 5→4→3→8 |
 | Guest | 4.3BSD Quasijarus | Single-user root shell (`#`), no auto transition to multi-user |
@@ -54,6 +54,8 @@ The inherited R80 implementation needs SD writes to a pre-copied `QUASWORK.DSK`;
 - Pyxel NET source snapshot: [pyxelM5 NET RUNTIME7](https://github.com/Layer812/pyxelM5/tree/main/contrib/nuttx/esp32p4_net_runtime7). Its NuttX lower-half is a **candidate**, not necessarily the actual working HTTPS path; neither current Pyxel main nor active NET work is modified here.
 
 **C6 provenance and isolation:** the exact hardware-confirmed Pyxel C6 R15 FIX4 reference, NuttX shared-SDHOST candidate, NET lower-half candidate and guest `qe0` frame-bridge obligations are mapped in [C6 source map / Japanese development notes](docs/C6_SOURCE_MAP_JA.md). This design intentionally does not modify Pyxel `main` or its in-flight NET branches.
+
+**Disk core ownership:** [NuttX/Core0 design and future Core1 criteria](docs/DISK_CORE_POLICY_JA.md). SDHOST and C6 slot sharing remain under NuttX's exclusive lock; disk caching and RAM-COW are OS-managed; Core1 is not reserved for SD I/O unless a real CPU-bound benefit emerges. The COW now skips SD reads for dirty sectors and batches contiguous clean sectors. This source-only improvement is not yet rerun on native NuttX hardware.
 
 ## Implementation and validation status
 
