@@ -48,7 +48,7 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
     message(FATAL_ERROR "R80 SIMH scp.c not found in pinned repo")
   endif()
   set_source_files_properties("${_simhbsd_scp}"
-    PROPERTIES COMPILE_DEFINITIONS "main=simhp4_scp_host_main;system=simhp4_nuttx_system_disabled")
+    PROPERTIES COMPILE_DEFINITIONS "main=simhp4_scp_host_main;system=simhp4_nuttx_system_disabled;cmd_time=simhp4_scp_cmd_time")
   set(_simhbsd_preinclude "${SIMHP4_NUTTX_REPO_DIR}/firmware/r80_fix28/full_project/components/simh_pdp7_probe/simhp4_vax630_esp_preinclude.h")
   if(NOT EXISTS "${_simhbsd_preinclude}")
     message(FATAL_ERROR "R80 RISC-V/SIMH namespace preinclude missing")
