@@ -171,3 +171,7 @@ R8 cross-compile advanced to 58/62 app TUs; the next single fatal error was the 
 ## R10: NuttX PSRAM ABI without ESP-IDF sdkconfig (2026-12-07)
 
 R9 cross-compile exposed the next HAL-header dependency: Espressif `esp_compiler.h` includes `sdkconfig.h`, which is intentionally absent from NuttX app builds. R10 avoids the ESP-IDF header chain and declares only the three exact vetted PSRAM functions used by the ESP32-P4 board adapter; symbol implementations must still come from the pinned NuttX arch/HAL at final link. No fake sdkconfig.h, no private HAL implementation or allocator fallback. See docs/R10_PSRAM_ABI_JA.md.
+
+## R11: Native linker dependencies (2026-12-07)
+
+R10 was the first **real 47-source RISC-V compile PASS**. The first whole-NuttX link failed on native setjmp/longjmp, unused NSH /etc ROMFS image, R80 R71 guest-network callbacks, and sram_low overflow (+268,232 bytes). R11 adds CONFIG_ARCH_SETJMP_H=y (NuttX's genuine RISC-V assembly), disables default /etc ROMFS startup only, and supplies the ABI-compatible fail-closed guestnet functions for initial XQ/C6-disabled boot. CI reports largest low-SRAM map allocations on final link attempt; no memory section or core pinning guesses. [R11 details](docs/R11_LINKER_JA.md). NO FLASH, NO SD writes, no protected source edits.
