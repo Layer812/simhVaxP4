@@ -29,10 +29,24 @@ cpu='''#include "esp_timer.h"
 #include "esp_timer.h"
 t_stat sim_instr (void) {}
 void probe() { esp_timer_get_time(); esp_timer_get_time(); }
+void allocate_guest() {
+    M = (uint32 *) calloc (((uint32) MEMSIZE) >> 2, sizeof (uint32));
+    nM = (uint32 *) calloc (uval >> 2, sizeof (uint32));
+    free (M);
+}
 '''
 a=m.patch_cpu(cpu)
 assert a.count('bsd_vax_monotonic.h')==2 and 'esp_timer' not in a
 assert 'sim_instr' in a and a.count('bsd_vax_monotonic_us()')==2
+assert a.count('bsd_vax_guest_ram.h') == 2
+assert a.count('bsd_vax_guest_ram_calloc(') == 2
+assert a.count('bsd_vax_guest_ram_free(M)') == 1
+assert '    M = (uint32 *) calloc' not in a
+assert 'nM = (uint32 *) calloc' not in a
+should_fail(lambda:m.patch_cpu(cpu.replace('free (M);','free (M + 0);')),
+            'ANCHOR_MISMATCH')
+should_fail(lambda:m.patch_cpu(cpu.replace('calloc (uval >> 2','calloc (uval >> 3')),
+            'ANCHOR_MISMATCH')
 should_fail(lambda:m.patch_cpu(cpu.replace('#include "esp_timer.h"','',1)), 'ANCHOR_MISMATCH')
 should_fail(lambda:m.patch_cpu(cpu.replace('sim_instr (void)','sim_instr (int why)')), 'interpreter root')
 
