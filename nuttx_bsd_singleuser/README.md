@@ -1,0 +1,71 @@
+# NuttX × SIMH MicroVAX II × 4.3BSD Quasijarus — Single-user edition
+
+**Independent development island — no changes to either Pyxel main or NET development branch.**
+
+The product target is **M5Stack Tab5 / ESP32-P4**, with NuttX on Core0 and a reduced SIMH KA630/MicroVAX II, initially booting 4.3BSD Quasijarus **only in single-user mode**. Hardware drivers from Pyxel NuttX are reused by **interfaces**, not copied into or rewritten in the currently changing Pyxel workspaces.
+
+## Starting point: a new SD card and a clean guest disk
+
+The original historical R80 source names and identifies an image:
+
+- `QUASDISK.DSK` / `QUASWORK.DSK`: **622,932,480 bytes** (RA82 class, 1,216,665 512-byte sectors)
+- Historical R80 R5 verified SHA-256: `7b925c21dac0c166341b57a63d08c6ab564185d9d7af8b74443c35c63b5421db`
+- Authoritative clean upstream distribution: [narukeh/4.3BSD-Quasijarus](https://github.com/narukeh/4.3BSD-Quasijarus). **Disk data is not redistributed in this repository.**
+
+Run [`tools/prepare_new_sd.py`](tools/prepare_new_sd.py) on a PC to download or locally extract the upstream `quasdisk.dsk.xz`, and SHA-verify the extracted image. It prepares a **new local staging folder** with `QUASDISK.DSK`. It does **not** format an SD card, overwrite an existing file, or write to an SD card. The new card should be **FAT32**, and the user will choose its target later. The image is a pristine installed Quasijarus disk, **not** a fresh compile/install from tape.
+
+The historical SHA is a fail-closed check. If the currently published upstream image differs, the script refuses it rather than silently substituting a different image; investigate provenance before changing this pinned expectation.
+
+```bat
+py -3 tools\prepare_new_sd.py --download --output-dir F:\build\tmp\NUTTX_BSD_NEW_SD
+```
+
+Or use an already downloaded `.dsk.xz`:
+
+```bat
+py -3 tools\prepare_new_sd.py --source F:\build\tmp\quasdisk.dsk.xz --output-dir F:\build\tmp\NUTTX_BSD_NEW_SD
+```
+
+**When explicitly preparing the new card**, copy only `QUASDISK.DSK` to the new FAT32 SD root. Do not run a disk formatter against the VAX image, or write that image directly over the SD partition table. Old SD/DSK contents remain untouched.
+
+## First-run layout and boot contract
+
+| Layer | Owned by | Initial policy |
+|---|---|---|
+| ESP32-P4 Core0 | NuttX | VAX execution, SD reads, guest TTY/input, management |
+| ESP32-P4 Core1 | optional Pyxel AMP graphics worker | Deferred; not needed for initial serial shell |
+| SD slot 0 | known-good Pyxel NuttX SDMMC FIX10 interface | Read-only `/mnt/QUASDISK.DSK` |
+| RQ0 guest drive | ported SIMH RA82/MSCP | 512-byte sector reads from pristine file |
+| Guest writes | [`src/bsd_ramcow.c`](src/bsd_ramcow.c) | Bounded RAM-only sector COW; never write to the original file |
+| KA630 ROM console | [`src/bsd_singleuser_boot.c`](src/bsd_singleuser_boot.c) | One-shot `BOOT/R5:2 DUA0\r` after ROM 5→4→3→8 |
+| Guest | 4.3BSD Quasijarus | Single-user root shell (`#`), no auto transition to multi-user |
+| Wi-Fi / ESP32-C6 | Pyxel NET integration | Later; not required for local shell, no dependency on current NET work |
+
+The default RAM-COW budget **proposal** is **8 MiB** = 16,384 distinct 512-byte dirty sectors, plus ~256 KiB for a 32,768-slot mapping table. The portable COW core itself allocates no memory; the future NuttX host chooses PSRAM and lifetime/locking. COW changes are **lost on device reboot**. This is intended for a first shell milestone only; retaining BSD changes will require a separately verified writable NuttX SD path, or an explicitly designed persistent journal, before enabling save.
+
+The inherited R80 implementation needs SD writes to a pre-copied `QUASWORK.DSK`; **do not directly reuse that assumption** in a NuttX SDMMC environment currently qualified only for read-only access.
+
+## Source authority and integration boundaries
+
+- Existing SIMH/VAX code and single-user ROM command: [Layer812/simhVaxP4 R80 development source](../firmware/r80_fix28/full_project/project/main/v13_main.cpp). It already injects the 15-byte `BOOT/R5:2 DUA0` after ROM diagnostic sequence, but uses ESP-IDF/FreeRTOS. The new pure-C command helper preserves those exact 15 bytes.
+- Native NuttX SDMMC hardware-pass source: [pyxelM5 SDMMC FIX10](https://github.com/Layer812/pyxelM5/tree/main/contrib/nuttx/esp32p4_sdmmc/src/native_r1_fix10/SDMMC_SOURCE). **FIX11 is not equivalent to FIX10 hardware success**.
+- NuttX LCD/touch hardware-pass reference: [pyxelM5 ST7123 LCD AUTO R2](https://github.com/Layer812/pyxelM5/tree/main/contrib/nuttx/esp32p4_tab5_lcd_auto).
+- C6/SDIO raw hardware reference: [pyxelM5 C6 R15 FIX4](https://github.com/Layer812/pyxelM5/tree/main/contrib/nuttx/esp32p4_c6_sdio). It is an isolated RAM-only proof, **not** evidence of a complete NuttX Wi-Fi netdev.
+- Pyxel NET source snapshot: [pyxelM5 NET RUNTIME7](https://github.com/Layer812/pyxelM5/tree/main/contrib/nuttx/esp32p4_net_runtime7). Its NuttX lower-half is a **candidate**, not necessarily the actual working HTTPS path; neither current Pyxel main nor active NET work is modified here.
+
+## Implementation and validation status
+
+This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **component-level** tests, not a NuttX/ESP32-P4 native build and **not yet wired to the RQ MSCP adapter**.
+
+**Missing until actual target integration:** NuttX workspace baseline selection and build config, SIMH CPU/clock/TTY adaptation, RQ0 read/write dispatch through COW, boot ROM handoff, real console shell and board acceptance. The old ESP-IDF/FreeRTOS VAX build is not itself a NuttX port.
+
+## Success criteria
+
+1. New SD is FAT32, and `QUASDISK.DSK` passes exact size/SHA on PC.
+2. NuttX mounts the new SD read-only; opens the original image read-only; COW takes guest writes with zero host SD writes.
+3. The ROM receives exactly `BOOT/R5:2 DUA0` once, after stable 5→4→3→8 diagnostics.
+4. 4.3BSD reaches the **single-user `#` shell**; `pwd`, `ls`, `date` can be attempted without corrupting the original.
+5. No automatic multi-user start; no obligatory Wi-Fi initialization or dependency on Pyxel branch state.
+6. Only after runtime success, integrate the proven ST7123 GUI and then a properly isolated C6 stack; maintain the read-only production baselines.
+
+**No build/flash of NuttX VAX has yet been claimed. No SD write/format/erase is performed by these files.**
