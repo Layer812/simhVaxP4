@@ -21,6 +21,9 @@
 int bsd_rq0_configure(bsd_ramcow_index *index, uint32_t buckets,
                       uint8_t *dirty_data, uint32_t max_dirty);
 
+/* After RQ detach, clear static pointers before caller PSRAM free. */
+int bsd_rq0_unconfigure(void);
+
 t_stat bsd_rq0_attach(UNIT *unit, const char *path);
 t_stat bsd_rq0_detach(UNIT *unit);
 t_stat bsd_rq0_reset(UNIT *unit);
