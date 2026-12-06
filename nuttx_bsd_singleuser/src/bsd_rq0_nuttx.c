@@ -55,7 +55,7 @@ static int read_pristine(void *opaque, uint32_t lba, uint32_t count,
 int bsd_rq0_configure(bsd_ramcow_index *index, uint32_t buckets,
                       uint8_t *dirty_data, uint32_t max_dirty)
 {
-    if (s_attached || s_fd >= 0) return -EBUSY;
+    if (s_configured || s_attached || s_fd >= 0) return -EBUSY;
     const int rc = bsd_ramcow_init(&s_cow, BSD_RQ0_IMAGE_SECTORS,
                                     read_pristine, NULL, index,
                                     buckets, dirty_data, max_dirty);
@@ -65,6 +65,20 @@ int bsd_rq0_configure(bsd_ramcow_index *index, uint32_t buckets,
     s_buckets = buckets;
     s_limit = max_dirty;
     s_configured = 1;
+    return 0;
+}
+
+/* Remove persistent pointers before releasing caller-owned external RAM. */
+int bsd_rq0_unconfigure(void)
+{
+    if (s_attached || s_fd >= 0) return -EBUSY;
+    if (!s_configured) return -EINVAL;
+    memset(&s_cow, 0, sizeof(s_cow));
+    s_index = NULL;
+    s_storage = NULL;
+    s_buckets = 0;
+    s_limit = 0;
+    s_configured = 0;
     return 0;
 }
 
