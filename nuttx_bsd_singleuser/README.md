@@ -72,11 +72,19 @@ The adapter binds RQ0 exclusively to **O_RDONLY /mnt/QUASDISK.DSK**, verifies th
 
 **Still pending:** this code is **not yet compiled against real NuttX/SIMH headers on ESP32-P4**, and does not include the complete native NuttX app entrypoint, PSRAM allocation, SD mount, full VAX CPU/clock/TTY link or an actual BSD shell boot. Do not claim the guest RQ/MSCP path or disk hardware was tested by the host stub.
 
+## Core0 NuttX disk session manager — R2
+
+The portable RQ0 bridge now has an explicit [Core0 session manager](src/bsd_rq0_runtime.c) with [header](src/bsd_rq0_runtime.h) and [Japanese integration guide](docs/NUTTX_CORE0_RUNTIME_JA.md). It requires the proven read-only SD mount at `/mnt` *before* VAX RQ0 attachment. It refuses wrong/missing 622,932,480-byte `QUASDISK.DSK`, asks **only the NuttX owner** for a verified external-PSRAM allocator (no `malloc()` fallback), and configures a bounded COW arena. Once SIMH RQ structures and host-endian state exist, it attaches via the real staged `rq_attach`, preserving MSCP semantics. On shutdown it detaches RQ0, **unconfigures the adapter's pointers**, and then frees PSRAM. A failed detach keeps the buffers alive instead of exposing use-after-free.
+
+The RQ0 adapter gained `bsd_rq0_unconfigure()` and refuses reconfiguration while configured or attached. Existing host ABI tests were expanded for those lifetime guards.
+
+**Host toolchain verification:** [`tests/run_rq0_runtime_host.py`](tests/run_rq0_runtime_host.py) compiles and runs under GCC with `-Wall -Wextra -Werror -Wconversion -pedantic -fsanitize=address,undefined` and passed missing/wrong disk, partial allocation failure, attach/detach failure, UAF protection and restart. **This is a host SIMH-ABI mock, not a native NuttX/VAX link or device test.** Five new Git source blobs have been verified byte-for-byte against the authored local files.
+
 ## Implementation and validation status
 
 This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **component-level** tests, not a NuttX/ESP32-P4 native build and **not yet wired to the RQ MSCP adapter**.
 
-**Missing until actual target integration:** NuttX workspace baseline selection and build config, SIMH CPU/clock/TTY adaptation, **native compilation and runtime connection of the new RQ0 read/write dispatch adapter**, boot ROM handoff, real console shell and board acceptance. The old ESP-IDF/FreeRTOS VAX build is not itself a NuttX port.
+**Missing until actual target integration:** NuttX workspace baseline selection and build config, board-specific proven PSRAM allocation callbacks, SIMH CPU/clock/TTY adaptation, **native compile/link and runtime invocation of the new Core0 session manager + staged RQ0 adapter**, boot ROM handoff, real console shell and board acceptance. The old ESP-IDF/FreeRTOS VAX build is not itself a NuttX port.
 
 ## Success criteria
 
