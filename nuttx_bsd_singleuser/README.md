@@ -114,6 +114,17 @@ The R80 real source tree now has an **isolated, SHA-pinned NuttX CPU/console sta
 
 **Still pending:** full native NuttX application glue and cross-link against actual NuttX headers, confirmed external PSRAM allocator callback, VAX CPU task and RQ0 disk session startup, end-to-end ROM/TTY hardware acceptance, and BSD single-user shell. Do **not** interpret host staging, GCC tests, or the 47-source CMake list as a native Tab5 build PASS. Pyxel main/NET, known-good SIMH R80, Flash, NVS and SD remain untouched.
 
+## R5: NuttX application entry and verified external-PSRAM guest RAM (2026-12-07)
+
+The [R5 native-app guide](docs/R5_NATIVE_APP_JA.md) describes the actual source, build-target boundaries and unverified hardware requirements.
+
+- [Native NuttX external app CMake](nuttx_app/CMakeLists.txt) and [Kconfig](nuttx_app/Kconfig) register the pinned 47-source KA630 SIMH closure plus real Core0 RQ0/COW/boot worker code. The CMake handles the separate main() inside SIMH `scp.c`, RISC-V/SIMH BIT preinclude and `RQ_NUMCT=1` on the RQ TU alone. It **requires** isolated `SIMHP4_NUTTX_REPO_DIR` and `SIMHP4_NUTTX_STAGE_DIR` variables instead of modifying the active Pyxel apps tree.
+- [Real NuttX application entry](nuttx_app/simhbsd_main.c) invokes the proven R80 initialization order (`sim_finit`, `sim_timer_init`, `sim_ttinit`, NVR-in-RAM, WTC, keyboard, RQ0, single-user worker, `run_cmd(RU_BOOT, "CPU")`), then joins the worker and releases RQ/COW/guest RAM when the CPU returns. Multi-user arguments are rejected.
+- [Guest VAX physical RAM allocator](src/bsd_vax_guest_ram.c) and [board PSRAM API](src/bsd_board_psram.h) strictly require callback attestation that **all bytes reside in external PSRAM**. The SHA-pinned R80 VAX CPU stage now redirects the exact first 16MiB calloc, SET MEMORY resize calloc and matching free to this allocator. The default weak board hook refuses the boot with `-ENOSYS`; there is no silent internal-RAM fallback. COW memory also uses an external-address verifier before RQ0 initialization.
+- [Host test launcher](tests/run_r5_host.py) ran **three real tests PASS**: CMake configuration contract and scp/RQ flags, compiled ASan/UBSan external PSRAM ownership lifecycle, and compiled real app entry with mock SIMH board bindings and rejection/cleanup paths. All **16 new Git blobs exactly matched** `git hash-object` of the authored source files, then were committed in one R5 commit.
+
+**Not achieved yet:** the Pyxel NuttX workspace has not been altered; this new app has **not** yet been compiled and linked against the actual ESP32-P4 NuttX tree and SIMH headers; a strong board `simhp4_board_psram` allocator/range-verifier and source staging/config flags are still required. Host tests simulate the VAX execution call, **not** KA630 ROM execution or a physical 4.3BSD `#` shell. Keep NO FLASH and NO SD WRITE.
+
 ## Implementation and validation status
 
 This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **host-integrated component-level** tests with an RQ0/RAM-COW adapter and a simulated KA630 ROM status and FIFO. They do not constitute a NuttX/ESP32-P4 native build or real VAX CPU execution.
