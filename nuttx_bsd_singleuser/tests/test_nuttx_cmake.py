@@ -10,6 +10,14 @@ source = Path(__file__).resolve().parents[1] / 'nuttx_app' / 'CMakeLists.txt'
 assert 'SIMHP4_NUTTX_REPO_DIR' in source.read_text()
 with tempfile.TemporaryDirectory() as td:
     d = Path(td)
+    # Fake only the exact HAL include topology used by pinned NuttX CMake.
+    hal = d / 'build/arch/risc-v/src/common/espressif/esp-hal-3rdparty/components'
+    for sub in ('esp_psram/include/esp_psram.h',
+                'esp_psram/include/esp_private/esp_psram_extram.h',
+                'esp_common/include/esp_err.h'):
+        p = hal / sub
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('/* R9 host-only path fixture */\n')
     root = d / 'repo'
     app = root / 'nuttx_bsd_singleuser' / 'nuttx_app'
     app.mkdir(parents=True)
@@ -34,6 +42,7 @@ with tempfile.TemporaryDirectory() as td:
     top = d/'CMakeLists.txt'
     top.write_text('''cmake_minimum_required(VERSION 3.16)
 project(simhbsd_gate C)
+set(NUTTX_BINARY_DIR ${CMAKE_BINARY_DIR})
 set(CONFIG_EXAMPLES_SIMHP4_BSD ON)
 set(CONFIG_BUILD_FLAT ON)
 set(CONFIG_MM_KERNEL_HEAP ON)
@@ -51,6 +60,10 @@ function(nuttx_add_application)
   list(GET A_SRCS 0 first)
   if(NOT first MATCHES "simhbsd_main.c$")
     message(FATAL_ERROR "main must be first")
+  endif()
+  if(NOT "${_simhbsd_psram_include}" IN_LIST A_INCLUDE_DIRECTORIES OR
+     NOT "${_simhbsd_espcommon_include}" IN_LIST A_INCLUDE_DIRECTORIES)
+    message(FATAL_ERROR "Missing pinned ESP HAL app include directories")
   endif()
   list(LENGTH A_SRCS n)
   if(NOT n EQUAL 15)

@@ -163,3 +163,7 @@ The R7 native build workflow checks out SHA-pinned NuttX/apps into distinct tree
 ## R8: First-shell no-network socket (2026-12-07)
 
 R7 native GCC revealed missing host resolver API in stock SIMH sim_sock.c. R8 replaces only that one NuttX translation unit with a fail-closed socket shim for the initial no-XQ/C6 BSD shell. The 47-source pinned R80 closure is retained. Real native compile/link and guest boot remain independently gated. See docs/R8_SOCKET_NO_NET_JA.md. NO FLASH / NO SD WRITE.
+
+## R9: Pinned HAL PSRAM headers (2026-12-07)
+
+R8 cross-compile advanced to 58/62 app TUs; the next single fatal error was the app-level `esp_psram.h` include path. R9 provides explicit, fail-closed include paths for the pinned NuttX `esp-hal-3rdparty/components/esp_psram/include` and `esp_common/include`, including a CMake regression fixture. No R80 source modification, no Flash, SD, or COM9 writes. Native full link remains pending successful Actions.

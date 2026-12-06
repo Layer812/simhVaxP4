@@ -51,6 +51,19 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
   if(NOT EXISTS "${_simhbsd_preinclude}")
     message(FATAL_ERROR "R80 RISC-V/SIMH namespace preinclude missing")
   endif()
+  # R9: NuttX builds a pinned esp-hal-3rdparty under the BINARY tree.
+  # The arch target sees these HAL headers, but external apps do not inherit
+  # them automatically. Never substitute an ESP-IDF installation's headers.
+  set(_simhbsd_hal_components
+    "${NUTTX_BINARY_DIR}/arch/risc-v/src/common/espressif/esp-hal-3rdparty/components")
+  set(_simhbsd_psram_include "${_simhbsd_hal_components}/esp_psram/include")
+  set(_simhbsd_espcommon_include "${_simhbsd_hal_components}/esp_common/include")
+  if(NOT EXISTS "${_simhbsd_psram_include}/esp_psram.h" OR
+     NOT EXISTS "${_simhbsd_psram_include}/esp_private/esp_psram_extram.h" OR
+     NOT EXISTS "${_simhbsd_espcommon_include}/esp_err.h")
+    message(FATAL_ERROR
+      "R9 requires pinned NuttX Espressif HAL PSRAM headers in isolated build tree")
+  endif()
   nuttx_add_application(
     NAME ${CONFIG_EXAMPLES_SIMHP4_BSD_PROGNAME}
     SRCS ${_simhbsd_sources}
@@ -58,6 +71,7 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
     PRIORITY ${CONFIG_EXAMPLES_SIMHP4_BSD_PRIORITY}
     MODULE ${CONFIG_EXAMPLES_SIMHP4_BSD}
     INCLUDE_DIRECTORIES ${SIMHP4_NUTTX_VAX_INCLUDE_DIRS} "${_simhbsd_port_root}"
+      "${_simhbsd_psram_include}" "${_simhbsd_espcommon_include}"
     COMPILE_FLAGS -include "${_simhbsd_preinclude}"
     DEFINITIONS VM_VAX VAX_630 USE_INT64 USE_ADDR64 USE_SIM_CARD=1
                 USE_SIM_IMD=1 CONFIG_SIMHP4_NUTTX_VAX=1)
