@@ -168,7 +168,7 @@ with tempfile.TemporaryDirectory(prefix='native_closure_contract_') as td:
         '${CMAKE_CURRENT_LIST_DIR}/simhp4_pdp11_rq_esp_v12f.c':'rq_nuttx.c',
         'simhp4_sim_console_esp_v14c.c':'sim_console_nuttx.c',
         '${CMAKE_CURRENT_LIST_DIR}/simhp4_vax630_scp_posix_esp_v12e.c':'bsd_nuttx_scp_spawn.c',
-        '${PORT}/simhp4_vax630_sim_sock_esp.c':'${SIMH}/sim_sock.c',
+        '${PORT}/simhp4_vax630_sim_sock_esp.c':'bsd_nuttx_sock_disabled.c',
         '${PORT}/simhp4_vax630_sim_timer_esp_v11d.c':'${SIMH}/sim_timer.c'}
     records={record['path']:record}
     for item in machine+core:
@@ -177,7 +177,7 @@ with tempfile.TemporaryDirectory(prefix='native_closure_contract_') as td:
             p=simh/name[8:]
         elif name.startswith('${CMAKE_CURRENT_LIST_DIR}/'):
             p=main/name[len('${CMAKE_CURRENT_LIST_DIR}/'):]
-        elif name=='bsd_nuttx_scp_spawn.c':
+        elif name in ('bsd_nuttx_scp_spawn.c','bsd_nuttx_sock_disabled.c'):
             p=root/'nuttx_bsd_singleuser/src'/name
         else:
             p=out/name
@@ -196,7 +196,8 @@ with tempfile.TemporaryDirectory(prefix='native_closure_contract_') as td:
     assert str(out/'vax_cpu_nuttx.c') in sources
     assert str(out/'rq_nuttx.c') in sources
     assert str(simh/'sim_timer.c') in sources
-    assert str(simh/'sim_sock.c') in sources
+    assert str(root/'nuttx_bsd_singleuser/src/bsd_nuttx_sock_disabled.c') in sources
+    assert str(simh/'sim_sock.c') not in sources
     assert not any('simhp4_sim_console_esp' in s for s in sources)
     assert 'CONFIG_SIMHP4_NUTTX_VAX=1' in (out/'NUTTX_VAX_SOURCE_CLOSURE.cmake').read_text()
     (simh/'VAX/vax_fpa.c').write_text('/*tampered*/\n')

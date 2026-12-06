@@ -185,7 +185,7 @@ def native_closure(root: Path, out: Path, entries: dict, logical_output: Path | 
       # Host platform replacement is a NEW NuttX-only source, not the old
       # ESP-IDF (ESP_PLATFORM-only) POSIX shim.
       '${CMAKE_CURRENT_LIST_DIR}/simhp4_vax630_scp_posix_esp_v12e.c':'bsd_nuttx_scp_spawn.c',
-      '${PORT}/simhp4_vax630_sim_sock_esp.c':'${SIMH}/sim_sock.c',
+      '${PORT}/simhp4_vax630_sim_sock_esp.c':'bsd_nuttx_sock_disabled.c',
       '${PORT}/simhp4_vax630_sim_timer_esp_v11d.c':'${SIMH}/sim_timer.c',
     }
     if not all(modules.count(k)==1 for k in substitutions):
@@ -201,7 +201,7 @@ def native_closure(root: Path, out: Path, entries: dict, logical_output: Path | 
             path=main/name[len('${CMAKE_CURRENT_LIST_DIR}/'):]
         elif name.startswith('${PORT}/'):
             path=root/ORIGIN/'components'/'simh_pdp7_probe'/name[len('${PORT}/'):]
-        elif name == 'bsd_nuttx_scp_spawn.c':
+        elif name in ('bsd_nuttx_scp_spawn.c','bsd_nuttx_sock_disabled.c'):
             path=root/'nuttx_bsd_singleuser'/'src'/name
         else:
             path=out/name
