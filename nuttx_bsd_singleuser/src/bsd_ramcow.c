@@ -60,9 +60,16 @@ int bsd_ramcow_read(bsd_ramcow *cow, uint32_t lba, uint32_t count,
     if (!valid_range(cow, lba, count) || !out ||
         (uint64_t)count * BSD_RAMCOW_SECTOR_SIZE > SIZE_MAX)
         return -EINVAL;
-    int rc = cow->base_read(cow->opaque, lba, count, out);
-    if (rc) return rc; /* Never mask a failed base read with COW bytes. */
-    for (uint32_t i = 0; i < count; i++) {
+    /* Only clean spans need SD reads. The old implementation always read
+     * all sectors from SD before overlaying dirty RAM sectors; under a
+     * read-only SDHOST that wasted I/O and stalled guest reads needlessly.
+     *
+     * Keep each clean span contiguous to minimize SD read calls, and let
+     * the NuttX base_read adapter own DMA bounce and SDHOST locking.
+     * This core deliberately has no SDIO register or scheduler access.
+     */
+    uint32_t i = 0;
+    while (i < count) {
         const uint32_t ix = lookup(cow, lba + i);
         if (ix != UINT32_MAX) {
             const uint32_t slot = cow->index[ix].slot;
@@ -70,7 +77,15 @@ int bsd_ramcow_read(bsd_ramcow *cow, uint32_t lba, uint32_t count,
             memcpy(out + (size_t)i * BSD_RAMCOW_SECTOR_SIZE,
                    cow->dirty_data + (size_t)slot * BSD_RAMCOW_SECTOR_SIZE,
                    BSD_RAMCOW_SECTOR_SIZE);
+            ++i;
+            continue;
         }
+        const uint32_t start = i++;
+        while (i < count && lookup(cow, lba + i) == UINT32_MAX)
+            ++i;
+        const int rc = cow->base_read(cow->opaque, lba + start, i - start,
+                                      out + (size_t)start * BSD_RAMCOW_SECTOR_SIZE);
+        if (rc) return rc; /* Never hide a failed clean-sector read. */
     }
     return 0;
 }
