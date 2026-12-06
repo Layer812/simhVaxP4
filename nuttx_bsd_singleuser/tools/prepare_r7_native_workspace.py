@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Isolated, SHA-pinned NuttX Tab5 app registration. No flash/SD/COM access."""
+from pathlib import Path
+import argparse
+import subprocess
+
+NUTTX_SHA = "1eedefaeb0fd1b89a091c7f5b0860b4b624beb7b"
+APPS_SHA = "5879808b8ee175d9a3e77954014c38aef8ee8019"
+NEEDED = {
+    "CONFIG_MM_KERNEL_HEAP":"y",
+    "CONFIG_ESPRESSIF_SPIRAM":"y",
+    "CONFIG_ESPRESSIF_SPIRAM_USER_HEAP":"y",
+    "CONFIG_EXAMPLES_SIMHP4_BSD":"y",
+    "CONFIG_EXAMPLES_SIMHP4_BSD_PROGNAME":'"simhbsd"',
+    "CONFIG_EXAMPLES_SIMHP4_BSD_PRIORITY":"100",
+    "CONFIG_EXAMPLES_SIMHP4_BSD_STACKSIZE":"32768",
+}
+def prepare(repo, nuttx, apps):
+    repo, nuttx, apps = [Path(x).resolve() for x in (repo,nuttx,apps)]
+    if len({repo,nuttx,apps}) != 3:
+        raise RuntimeError("R7 build requires three separate checkouts")
+    for path,sha in ((nuttx,NUTTX_SHA),(apps,APPS_SHA)):
+        actual = subprocess.check_output(["git","-C",str(path),"rev-parse","HEAD"],text=True).strip()
+        if actual != sha:
+            raise RuntimeError("R7 pinned Git revision mismatch: " + str(path))
+    app = repo/"nuttx_bsd_singleuser/nuttx_app"
+    base = nuttx/"boards/risc-v/esp32p4/esp32p4-tab5/configs/nsh/defconfig"
+    out = base.parent.parent/"bsd_singleuser/defconfig"
+    external = apps/"external"
+    if not (app/"CMakeLists.txt").is_file() or not (app/"Kconfig").is_file():
+        raise FileNotFoundError("R5 NuttX app missing")
+    if not base.is_file():
+        raise FileNotFoundError("pinned Tab5 base defconfig missing")
+    if out.exists() or external.exists():
+        raise FileExistsError("refuse to overwrite NuttX board/apps external")
+    lines = base.read_text(encoding="utf-8").splitlines()
+    for key,value in NEEDED.items():
+        lines = [line for line in lines if not line.startswith(key+"=")
+                 and line.strip()!="# "+key+" is not set"]
+        lines.append(key+"="+value)
+    out.parent.mkdir(parents=True)
+    out.write_text("\n".join(lines)+"\n", encoding="utf-8")
+    external.mkdir()
+    (external/"simhbsd").symlink_to(app,target_is_directory=True)
+    (external/"CMakeLists.txt").write_text(
+        "nuttx_add_subdirectory()\n"
+        'nuttx_generate_kconfig(MENUDESC "External applications")\n')
+    print("R7_ISOLATED_APP_REGISTERED",out)
+    print("NO_FLASH_NO_SD_WRITE")
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--repo",type=Path,required=True)
+    p.add_argument("--nuttx",type=Path,required=True)
+    p.add_argument("--apps",type=Path,required=True)
+    a=p.parse_args()
+    prepare(a.repo,a.nuttx,a.apps)
+if __name__=="__main__":
+    main()

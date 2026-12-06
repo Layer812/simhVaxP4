@@ -155,3 +155,7 @@ Mock ESP map / host GCC ASan+UBSan tests passed, including compiler rejection
 without the separate kernel heap. **No native NuttX cross-build, linker proof,
 physical PSRAM allocation, ROM diagnostics or BSD single-user `#` prompt
 yet. No flash, SD, COM9, Pyxel branch or R80 production edit.**
+
+## R7: Isolated NuttX native cross-build (2026-12-07)
+
+The R7 native build workflow checks out SHA-pinned NuttX/apps into distinct trees, registers the independent simhbsd app, stages the 47 historical VAX sources, and cross-compiles/links ESP32-P4 Tab5 NuttX. R6 CMake regression fixtures are adjusted. A workflow commit is not native build PASS; check the actual Actions result. NO FLASH, no SD writes, no protected source edits. See docs/R7_NATIVE_BUILD_JA.md.
