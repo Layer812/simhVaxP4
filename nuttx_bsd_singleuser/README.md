@@ -179,3 +179,7 @@ R10 was the first **real 47-source RISC-V compile PASS**. The first whole-NuttX 
 ## R12: Host-SCP spawn blocked (2026-12-07)
 
 The R10 real linker log also showed `system()` unresolved in SIMH SCP's optional host SPAWN command. R12 redirects only scp.c's `system` via a per-source compile definition, and provides an explicit `ENOSYS`-returning denial function in the isolated NuttX app. No host process execution is allowed; **this does not disable the 4.3BSD guest shell**. R11's linker SRAM report is kept; native link and real guest boot are independent acceptance gates. NO FLASH, no SD writes, no COM9.
+
+## R13: SHA-pinned NuttX SRAM/PSRAM section split (2026-12-07)
+
+R12 produced a real linker map: all SIMH source objects compile and every undefined reference is resolved. The sole final failure was `.dram0.data` overflowing the P4 rev1 `sram_low` region by **267736 bytes**. R13 exploits documented sections already present in pinned NuttX: archive-owned initialized `.data` goes to high internal SRAM (`.dram1.data`); only the isolated `libapps_simhbsd.a` zero-initialized `.bss` goes to external PSRAM (`.ext_ram.bss`). NuttX's pinned PSRAM HAL excludes that reserved BSS from the user heap and zeroes it before startup. The automatic linker adjustment applies **only to the fresh CI NuttX clone**, with exact anchor guards; neither original SIMH R80 nor maintained NuttX/Pyxel production source is changed. No flash/SD/COM operation. Acceptance still requires the real RISC-V link and physical BSD `#` independently. See docs/R13_MEMORY_LAYOUT_JA.md.

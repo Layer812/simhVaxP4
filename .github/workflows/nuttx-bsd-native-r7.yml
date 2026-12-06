@@ -46,11 +46,14 @@ jobs:
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r8_sock_host.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r11_guestnet_host.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r12_spawn_host.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r13_memory_linker.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r7_native_workspace.py \
             --repo "$GITHUB_WORKSPACE/simhVaxP4" --nuttx "$GITHUB_WORKSPACE/nuttx" \
             --apps "$GITHUB_WORKSPACE/apps"
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/stage_native_vax.py \
             --repo "$GITHUB_WORKSPACE/simhVaxP4" --output "$GITHUB_WORKSPACE/r7_stage"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r13_memory.py \
+            --nuttx "$GITHUB_WORKSPACE/nuttx"
       - name: NuttX CMake ESP32-P4 Tab5 configure
         shell: bash
         run: |
@@ -63,6 +66,7 @@ jobs:
           grep '^CONFIG_EXAMPLES_SIMHP4_BSD=y' build/.config
           grep '^CONFIG_MM_KERNEL_HEAP=y' build/.config
           grep '^CONFIG_ESPRESSIF_SPIRAM_USER_HEAP=y' build/.config
+          grep '^CONFIG_ESPRESSIF_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y' build/.config
       - name: Compile 47 VAX sources
         shell: bash
         run: |
@@ -79,3 +83,13 @@ jobs:
         if: always()
         shell: bash
         run: python3 simhVaxP4/nuttx_bsd_singleuser/tools/report_r11_link_map.py
+      - name: Save NuttX ELF and linker map (build artifacts only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simhbsd-r13-elf-map
+          path: |
+            build/nuttx
+            build/nuttx.map
+          if-no-files-found: ignore
+          retention-days: 7
