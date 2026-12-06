@@ -189,6 +189,22 @@ def native_closure(root: Path, out: Path, entries: dict, logical_output: Path | 
             path=out/name
         if not path.is_file():
             raise FileNotFoundError('NUTTX_CLOSURE_SOURCE_MISSING: '+str(path))
+        # Native linkage can only use unchanged originals. The replacement
+        # patcher pinned the altered TUs separately; check every remaining
+        # vendor TU against the original SHA256 manifest too.
+        try:
+            relative=path.relative_to(root/ORIGIN).as_posix()
+        except ValueError:
+            relative=None  # our new generated or NuttX-only sources
+        if relative is not None:
+            item=entries.get(relative)
+            if not item:
+                raise ValueError('NUTTX_CLOSURE_SOURCE_NOT_PINNED: '+relative)
+            raw=path.read_bytes()
+            if len(raw)!=item['bytes'] or hashlib.sha256(raw).hexdigest()!=item['sha256']:
+                normalized=raw.replace(b'\r\n', b'\n')
+                if len(normalized)!=item['bytes'] or hashlib.sha256(normalized).hexdigest()!=item['sha256']:
+                    raise ValueError('NUTTX_CLOSURE_SOURCE_SHA256_CHANGED: '+relative)
         logical_path = logical_output/path.name if path.parent == out else path
         sources.append(logical_path.as_posix())
     if len(sources)!=47 or len(set(sources))!=47:
