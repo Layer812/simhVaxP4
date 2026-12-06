@@ -156,6 +156,7 @@ with tempfile.TemporaryDirectory(prefix='native_closure_contract_') as td:
         '${CMAKE_CURRENT_LIST_DIR}/simhp4_vax630_scp_posix_esp_v12e.c':'bsd_nuttx_scp_spawn.c',
         '${PORT}/simhp4_vax630_sim_sock_esp.c':'${SIMH}/sim_sock.c',
         '${PORT}/simhp4_vax630_sim_timer_esp_v11d.c':'${SIMH}/sim_timer.c'}
+    records={record['path']:record}
     for item in machine+core:
         name=replaced.get(item,item)
         if name.startswith('${SIMH}/'):
@@ -168,7 +169,15 @@ with tempfile.TemporaryDirectory(prefix='native_closure_contract_') as td:
             p=out/name
         p.parent.mkdir(parents=True,exist_ok=True)
         p.write_text('/*fixture*/\n')
-    sources=m.native_closure(root,out,{record['path']:record})
+        try:
+            relative=p.relative_to(source).as_posix()
+        except ValueError:
+            pass
+        else:
+            blob=p.read_bytes()
+            records[relative]={'path':relative,'bytes':len(blob),
+                                'sha256':hashlib.sha256(blob).hexdigest()}
+    sources=m.native_closure(root,out,records)
     assert len(sources)==47 and len(set(sources))==47
     assert str(out/'vax_cpu_nuttx.c') in sources
     assert str(out/'rq_nuttx.c') in sources
@@ -176,7 +185,9 @@ with tempfile.TemporaryDirectory(prefix='native_closure_contract_') as td:
     assert str(simh/'sim_sock.c') in sources
     assert not any('simhp4_sim_console_esp' in s for s in sources)
     assert 'CONFIG_SIMHP4_NUTTX_VAX=1' in (out/'NUTTX_VAX_SOURCE_CLOSURE.cmake').read_text()
+    (simh/'VAX/vax_fpa.c').write_text('/*tampered*/\n')
+    should_fail(lambda:m.native_closure(root,out,records),'NUTTX_CLOSURE_SOURCE_SHA256_CHANGED')
     (simh/'VAX/vax_cpu1.c').unlink()
-    should_fail(lambda:m.native_closure(root,out,{record['path']:record}),'NUTTX_CLOSURE_SOURCE_MISSING')
+    should_fail(lambda:m.native_closure(root,out,records),'NUTTX_CLOSURE_SOURCE_MISSING')
     m.PINNED['project/main/CMakeLists.txt']=oldpin
 print('PASS original 32+15 VAX source closure, 8 targeted NuttX substitutions, fail closed on missing component')
