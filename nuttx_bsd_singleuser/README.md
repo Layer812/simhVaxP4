@@ -57,11 +57,26 @@ The inherited R80 implementation needs SD writes to a pre-copied `QUASWORK.DSK`;
 
 **Disk core ownership:** [NuttX/Core0 design and future Core1 criteria](docs/DISK_CORE_POLICY_JA.md). SDHOST and C6 slot sharing remain under NuttX's exclusive lock; disk caching and RAM-COW are OS-managed; Core1 is not reserved for SD I/O unless a real CPU-bound benefit emerges. The COW now skips SD reads for dirty sectors and batches contiguous clean sectors. This source-only improvement is not yet rerun on native NuttX hardware.
 
+## RQ0/MSCP NuttX bridge — R1 source added (2026-12-06)
+
+The real inherited R80 RQ source was inspected for all disk-context-dependent calls, **not just read/write**. An isolated NuttX ABI adapter and SHA-pinned RQ source stage tool are now committed:
+
+- [RQ0 bridge implementation / Japanese integration instructions](docs/RQ0_BRIDGE_JA.md)
+- [Host readonly file + RAM-COW + SIMH callback adapter](src/bsd_rq0_nuttx.c) and [header](src/bsd_rq0_nuttx.h)
+- [Strict stage tool for pinned R80 RQ/MSCP source](tools/stage_rq_nuttx.py)
+- [Host shim/COW test runner](tests/run_rq0_host.py) and [source stage guard test](tests/test_stage_rq_nuttx.py)
+
+The adapter binds RQ0 exclusively to **O_RDONLY /mnt/QUASDISK.DSK**, verifies the historical 622,932,480-byte image size, routes guest writes to bounded RAM-COW, and calls the original RQ completion callback once on the same Core0 SIMH thread. Source staging also routes attach/detach, availability, reset, unload and error/clear-error paths so they cannot dereference a missing standard SIMH `disk_ctx`. Other UNITs retain standard SIMH operations. The original R80 source is never overwritten.
+
+**Host tests PASS:** sparse 623 MB test image, real `pread` / O_RDONLY / COW read-write, one callback on success and on error, detach/reconnect and dirty overlay reset, fallback to standard UNIT functions. Source-stage test PASS with synthetic source and strict pin mismatch guards. Verified all nine new Git blobs byte-identical with authored files.
+
+**Still pending:** this code is **not yet compiled against real NuttX/SIMH headers on ESP32-P4**, and does not include the complete native NuttX app entrypoint, PSRAM allocation, SD mount, full VAX CPU/clock/TTY link or an actual BSD shell boot. Do not claim the guest RQ/MSCP path or disk hardware was tested by the host stub.
+
 ## Implementation and validation status
 
 This folder includes **concrete portable code** and host regression tests for (1) preparing the new disk, (2) immutable base disk + RAM sector COW, and (3) exact single-user KA630 command bytes. These are **component-level** tests, not a NuttX/ESP32-P4 native build and **not yet wired to the RQ MSCP adapter**.
 
-**Missing until actual target integration:** NuttX workspace baseline selection and build config, SIMH CPU/clock/TTY adaptation, RQ0 read/write dispatch through COW, boot ROM handoff, real console shell and board acceptance. The old ESP-IDF/FreeRTOS VAX build is not itself a NuttX port.
+**Missing until actual target integration:** NuttX workspace baseline selection and build config, SIMH CPU/clock/TTY adaptation, **native compilation and runtime connection of the new RQ0 read/write dispatch adapter**, boot ROM handoff, real console shell and board acceptance. The old ESP-IDF/FreeRTOS VAX build is not itself a NuttX port.
 
 ## Success criteria
 
