@@ -118,6 +118,12 @@ if (!sim_rem_master_mode) {'''
 
 
 def patch_stddev(text: str) -> str:
+    # R20: the pinned Quasijarus disk's vax.ini explicitly requires
+    # SET TTI 7B and SET TTO 7B. Apply only to the generated NuttX TU.
+    text = unique_replace(text, 'UNIT tti_unit = { UDATA (&tti_svc, UNIT_IDLE|TT_MODE_8B, 0), TMLN_SPD_9600_BPS };',
+                          'UNIT tti_unit = { UDATA (&tti_svc, UNIT_IDLE|TT_MODE_7B, 0), TMLN_SPD_9600_BPS };')
+    text = unique_replace(text, 'UNIT tto_unit = { UDATA (&tto_svc, TT_MODE_8B, 0), SERIAL_OUT_WAIT };',
+                          'UNIT tto_unit = { UDATA (&tto_svc, TT_MODE_7B, 0), SERIAL_OUT_WAIT };')
     anchor = '''if (data & CSR_DONE)                                    /* Interrupt Acked? */
     #if defined(ESP_PLATFORM)'''
     replacement = '''if (data & CSR_DONE)                                    /* Interrupt Acked? */

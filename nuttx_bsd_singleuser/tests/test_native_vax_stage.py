@@ -77,7 +77,9 @@ assert 'if (simhp4_vax_keyboard_dequeue_count() < boot_len) return SCPE_OK;' in 
 assert 'if (got < 0) return SCPE_TTYERR;\n    return SCPE_OK;' not in b
 should_fail(lambda:m.patch_console(console.replace('sim_send_poll_data','sim_send_data')), 'ANCHOR_MISMATCH')
 
-stddev='''if (data & CSR_DONE)                                    /* Interrupt Acked? */
+stddev='''UNIT tti_unit = { UDATA (&tti_svc, UNIT_IDLE|TT_MODE_8B, 0), TMLN_SPD_9600_BPS };
+UNIT tto_unit = { UDATA (&tto_svc, TT_MODE_8B, 0), SERIAL_OUT_WAIT };
+if (data & CSR_DONE)                                    /* Interrupt Acked? */
     #if defined(ESP_PLATFORM)
     (void)0;
 #else
@@ -86,6 +88,10 @@ stddev='''if (data & CSR_DONE)                                    /* Interrupt A
 '''
 c=m.patch_stddev(stddev)
 assert 'defined(CONFIG_SIMHP4_NUTTX_VAX)' in c and 'sim_rtcn_tick_ack' in c
+assert 'UNIT tti_unit = { UDATA (&tti_svc, UNIT_IDLE|TT_MODE_7B, 0), TMLN_SPD_9600_BPS };' in c
+assert 'UNIT tto_unit = { UDATA (&tto_svc, TT_MODE_7B, 0), SERIAL_OUT_WAIT };' in c
+assert 'TT_MODE_8B' not in c
+should_fail(lambda:m.patch_stddev(stddev.replace('UNIT_IDLE|TT_MODE_8B','UNIT_IDLE|TT_MODE_7B')), 'ANCHOR_MISMATCH')
 should_fail(lambda:m.patch_stddev(stddev.replace('ESP_PLATFORM','ESP_NEW')), 'ANCHOR_MISMATCH')
 
 syslist='''char sim_name[] = "MicroVAX II (KA630)";

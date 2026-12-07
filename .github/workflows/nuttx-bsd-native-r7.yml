@@ -115,7 +115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r19-elf-bin-map
+          name: simhbsd-r20-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map
