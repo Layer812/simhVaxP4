@@ -50,7 +50,12 @@ should_fail(lambda:m.patch_cpu(cpu.replace('calloc (uval >> 2','calloc (uval >> 
 should_fail(lambda:m.patch_cpu(cpu.replace('#include "esp_timer.h"','',1)), 'ANCHOR_MISMATCH')
 should_fail(lambda:m.patch_cpu(cpu.replace('sim_instr (void)','sim_instr (int why)')), 'interpreter root')
 
-console='''t_stat sim_poll_kbd (void)
+console='''#if !defined (__ANDROID_API__) || (__ANDROID_API__ < 26)
+#define TCSETATTR_ACTION TCSAFLUSH
+#else
+#define TCSETATTR_ACTION TCSANOW
+#endif
+t_stat sim_poll_kbd (void)
 {
 t_stat c;
 if (sim_send_poll_data (&sim_con_send, &c))                 /* injected input characters available? */
@@ -62,7 +67,10 @@ if (!sim_rem_master_mode) {
 '''
 b=m.patch_console(console)
 assert b.count('bsd_vax_keyboard_dequeue(&key)')==1
-assert b.count('SCPE_KFLAG')==1 and b.count('CONFIG_SIMHP4_NUTTX_VAX')==2
+assert b.count('SCPE_KFLAG')==1 and b.count('CONFIG_SIMHP4_NUTTX_VAX')==3
+assert '#if defined(CONFIG_SIMHP4_NUTTX_VAX)\n#define TCSETATTR_ACTION TCSANOW' in b
+assert '#elif !defined (__ANDROID_API__) || (__ANDROID_API__ < 26)\n#define TCSETATTR_ACTION TCSAFLUSH' in b
+should_fail(lambda:m.patch_console(console.replace('TCSETATTR_ACTION TCSAFLUSH','TCSETATTR_ACTION TCSADRAIN')), 'ANCHOR_MISMATCH')
 assert b.index('bsd_vax_keyboard_dequeue') < b.index('if (!sim_rem_master_mode)')
 assert 'bsd_singleuser_boot_command(&boot_len)' in b
 assert 'if (simhp4_vax_keyboard_dequeue_count() < boot_len) return SCPE_OK;' in b

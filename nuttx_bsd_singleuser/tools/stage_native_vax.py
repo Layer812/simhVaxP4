@@ -69,6 +69,23 @@ def patch_cpu(text: str) -> str:
 
 
 def patch_console(text: str) -> str:
+    # R19: R18 ELF RA=0x40006b04 is uart_tcdrain's indirect call
+    # through USB serial ops->txempty (NULL in the pinned driver).
+    # NuttX TCSETS updates software termios without draining/flushing.
+    # Preserve real tcsetattr, nonblocking flags, errors and restoration.
+    tty_action = '''#if !defined (__ANDROID_API__) || (__ANDROID_API__ < 26)
+#define TCSETATTR_ACTION TCSAFLUSH
+#else
+#define TCSETATTR_ACTION TCSANOW
+#endif'''
+    tty_nuttx = '''#if defined(CONFIG_SIMHP4_NUTTX_VAX)
+#define TCSETATTR_ACTION TCSANOW /* R19 USB console: no unsupported tx drain */
+#elif !defined (__ANDROID_API__) || (__ANDROID_API__ < 26)
+#define TCSETATTR_ACTION TCSAFLUSH
+#else
+#define TCSETATTR_ACTION TCSANOW
+#endif'''
+    text = unique_replace(text, tty_action, tty_nuttx)
     anchor = '''if (sim_send_poll_data (&sim_con_send, &c))                 /* injected input characters available? */
     return c;
 if (!sim_rem_master_mode) {'''
