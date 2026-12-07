@@ -30,6 +30,12 @@ NEEDED = {
     "CONFIG_MMCSD_HAVE_WRITEPROTECT":"n",
     "CONFIG_NSH_MMCSDSPIPORTNO":"3",
     "CONFIG_FS_FAT":"y",
+    # A164 uses dedicated external I2C1, never the LCD I2C0 bus.
+    "CONFIG_ESPRESSIF_I2C1":"y",
+    "CONFIG_ESPRESSIF_I2C1_MASTER_MODE":"y",
+    "CONFIG_ESPRESSIF_I2C1_SDAPIN":"0",
+    "CONFIG_ESPRESSIF_I2C1_SCLPIN":"1",
+    "CONFIG_I2C_DRIVER":"y",
     # R22: upstream ST7123 RGB565 framebuffer, USB remains console.
     "CONFIG_ESPRESSIF_MIPI_DSI":"y",
     "CONFIG_ESP32P4_TAB5_LCD_POWER":"y",

@@ -38,6 +38,7 @@ if(CONFIG_EXAMPLES_SIMHP4_BSD)
     "${_simhbsd_port_root}/bsd_nuttx_guestnet_disabled.c"
     "${_simhbsd_port_root}/bsd_nuttx_spawn_disabled.c"
     "${_simhbsd_port_root}/bsd_lcd_terminal.c"
+    "${_simhbsd_port_root}/bsd_a164_keyboard.c"
   )
   # Original R80 compiles its RQ controller as a SINGLE controller.
   set_source_files_properties("${SIMHP4_NUTTX_STAGE_DIR}/rq_nuttx.c"

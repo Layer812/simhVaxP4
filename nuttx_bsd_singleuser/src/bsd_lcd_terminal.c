@@ -16,7 +16,7 @@
 
 enum { COLS=80, ROWS=30, CW=16, CH=24 };
 static unsigned char cells[ROWS][COLS];
-static unsigned row, col, escape;
+static unsigned row, col, escape, csi_arg;
 static int fd = -1;
 static struct fb_videoinfo_s v;
 static struct fb_planeinfo_s p;
@@ -76,7 +76,7 @@ void bsd_lcd_terminal_init(void)
      p.stride < v.xres*2u || (p.stride&1u) ||
      p.fblen < (size_t)p.stride*v.yres) goto unavailable;
   rotated=v.xres==720;
-  row=col=escape=0;memset(cells,' ',sizeof(cells));
+  row=col=escape=csi_arg=0;memset(cells,' ',sizeof(cells));
   redraw();
   if(fd>=0) printf("R22_LCD_TERMINAL_READY %ux%u logical=1280x720 cells=80x30\n",
                   (unsigned)v.xres,(unsigned)v.yres);
@@ -90,12 +90,31 @@ void bsd_lcd_terminal_putc(unsigned char ch)
   if(fd<0) return;
   ch &= 127;
   /* Basic console only: swallow ANSI CSI parameters, preserve plain text. */
-  if(escape==1) { escape=ch=='['?2:0;return; }
-  if(escape==2) { if(ch>=0x40 && ch<=0x7e) escape=0;return; }
+  if(escape==1) { escape=ch=='['?2:0;csi_arg=0;return; }
+  if(escape==2) {
+    if(ch>='0' && ch<='9'){if(csi_arg<100)csi_arg=csi_arg*10+ch-'0';return;}
+    if(ch>=0x40 && ch<=0x7e){
+      escape=0;
+      if(ch=='K' && csi_arg<=2){
+        unsigned first=csi_arg==0?col:0;
+        unsigned end=csi_arg==1?(col<COLS?col+1:COLS):COLS;
+        for(unsigned c=first;c<end;++c){cells[row][c]=' ';draw_cell(row,c);}
+        flush(0,0,1);
+      }
+    }
+    return;
+  }
   if(ch==27) {escape=1;return;}
   if(ch=='\r') {col=0;return;}
   if(ch=='\n') {newline();return;}
-  if(ch==8 || ch==127) {if(col) --col;return;}
+  /* R25: destructive erase for the plain BSD console.
+   * Only consume guest OUTPUT. Never erase on host key press alone.
+   * BS SPACE BS also works: the same cell is blanked twice.
+   */
+  if(ch==8 || ch==127) {
+    if(col){--col;cells[row][col]=' ';draw_cell(row,col);flush(row,col,0);}
+    return;
+  }
   if(ch=='\t') {unsigned n=8-col%8;while(n-- && fd>=0) bsd_lcd_terminal_putc(' ');return;}
   if(ch<32) return;
   if(col>=COLS) newline();

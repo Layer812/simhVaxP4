@@ -112,6 +112,9 @@ if (!sim_rem_master_mode) {'''
     size_t boot_len = 0;
     (void)bsd_singleuser_boot_command(&boot_len);
     if (simhp4_vax_keyboard_dequeue_count() < boot_len) return SCPE_OK;
+    /* A164 input follows the actual boot FIFO; no host input injection before it. */
+    int a164 = bsd_a164_getc();
+    if (a164 >= 0) return (t_stat)a164 | SCPE_KFLAG;
     /* After ROM injection, fall through to the stock POSIX TTY path. */
     }
 #endif
@@ -134,7 +137,7 @@ bsd_lcd_terminal_putc((unsigned char)c);
 return SCPE_OK;'''
     text = unique_replace(text, out_anchor, out_nuttx)
     text = unique_replace(text, '#include "bsd_singleuser_boot.h"\n',
-                          '#include "bsd_singleuser_boot.h"\n#include "bsd_lcd_terminal.h"\n')
+                          '#include "bsd_singleuser_boot.h"\n#include "bsd_lcd_terminal.h"\n#include "bsd_a164_keyboard.h"\n')
     return text
 
 
