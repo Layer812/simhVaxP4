@@ -27,7 +27,7 @@ static atomic_int stop,armed;
 static pthread_t thread;
 static int started;
 static int worker_result;
-static uint8_t dev,index;
+static uint8_t dev,hid_index;
 static bool stalled;
 static usb_kbd_keys keys;
 
@@ -87,24 +87,24 @@ void tuh_hid_mount_cb(uint8_t d,uint8_t i,const uint8_t *desc,uint16_t len)
  (void)desc;(void)len;
  if(dev||tuh_hid_interface_protocol(d,i)!=HID_ITF_PROTOCOL_KEYBOARD||
     tuh_hid_get_protocol(d,i)!=HID_PROTOCOL_BOOT)return;
- dev=d;index=i;stalled=false;memset(&keys,0,sizeof(keys));
+ dev=d;hid_index=i;stalled=false;memset(&keys,0,sizeof(keys));
  printf("R26_USB_HID_KEYBOARD_READY addr=%u interface=%u\n",(unsigned)d,(unsigned)i);
  fflush(stdout);
 }
 void tuh_hid_umount_cb(uint8_t d,uint8_t i)
 {
- if(d==dev&&i==index){dev=0;stalled=false;memset(&keys,0,sizeof(keys));}
+ if(d==dev&&i==hid_index){dev=0;stalled=false;memset(&keys,0,sizeof(keys));}
 }
 void tuh_hid_report_received_cb(uint8_t d,uint8_t i,const uint8_t *r,uint16_t len)
 {
- if(d!=dev||i!=index)return;
+ if(d!=dev||i!=hid_index)return;
  uint8_t bytes[USB_KBD_MAX_BYTES];
  unsigned n=usb_kbd_report(&keys,r,len,bytes);
  if(n)push(bytes,n);
 }
 void tuh_hid_report_failed_cb(uint8_t d,uint8_t i,xfer_result_t result)
 {
- if(d==dev&&i==index&&result==XFER_RESULT_STALLED)stalled=true;
+ if(d==dev&&i==hid_index&&result==XFER_RESULT_STALLED)stalled=true;
 }
 static void *worker(void *unused)
 {
@@ -122,8 +122,8 @@ static void *worker(void *unused)
  printf("R26_USB_A_HOST_READY\n");fflush(stdout);
  while(!atomic_load_explicit(&stop,memory_order_acquire)){
    tuh_task_ext(0,false);
-   if(dev&&!stalled&&room()>=USB_KBD_MAX_BYTES&&tuh_hid_receive_ready(dev,index))
-     (void)tuh_hid_receive_report(dev,index);
+   if(dev&&!stalled&&room()>=USB_KBD_MAX_BYTES&&tuh_hid_receive_ready(dev,hid_index))
+     (void)tuh_hid_receive_report(dev,hid_index);
    nap(1);
  }
 cleanup:
