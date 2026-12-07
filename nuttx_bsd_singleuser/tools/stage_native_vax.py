@@ -112,9 +112,6 @@ if (!sim_rem_master_mode) {'''
     size_t boot_len = 0;
     (void)bsd_singleuser_boot_command(&boot_len);
     if (simhp4_vax_keyboard_dequeue_count() < boot_len) return SCPE_OK;
-    /* R23: independent buffered touch input, one byte per real poll. */
-    int touch_key = bsd_lcd_terminal_getc();
-    if (touch_key >= 0) return (t_stat)touch_key | SCPE_KFLAG;
     /* After ROM injection, fall through to the stock POSIX TTY path. */
     }
 #endif

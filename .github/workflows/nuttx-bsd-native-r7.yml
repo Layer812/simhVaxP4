@@ -40,7 +40,6 @@ jobs:
           command -v riscv-none-elf-gcc
           command -v cmake
           command -v ninja
-          cc -std=c11 -Wall -Wextra -Werror simhVaxP4/nuttx_bsd_singleuser/tests/test_r23_keyboard.c -o /tmp/r23kbd && /tmp/r23kbd
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_prepare_r7_native.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r18_autoboot.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_nuttx_cmake.py
@@ -85,8 +84,6 @@ jobs:
           grep '^# CONFIG_SYSTEM_NXINIT is not set$' build/.config
           grep '^CONFIG_ESP32P4_TAB5_LCD_ST7123=y$' build/.config
           grep '^CONFIG_FB_UPDATE=y$' build/.config
-          grep '^CONFIG_ESP32P4_TAB5_TOUCH_ST7123=y$' build/.config
-          echo R23_TOUCH_CONFIG_PASS
           echo R22_LCD_CONFIG_PASS
           echo R17_DIRECT_NSH_NO_INIT_RC_CONFIG_PASS
       - name: Compile 47 VAX sources
@@ -113,8 +110,6 @@ jobs:
           riscv-none-elf-strings build/nuttx | grep -F 'R21_VAX_HALTED_HOST_RESOURCES_RELEASED' > build/r21-halt-proof.txt
           echo R21_HALT_REPORT_LINK_PASS
           grep -E '^[0-9a-fA-F]+ T bsd_lcd_terminal_putc$' build/r16-symbols.txt
-          grep -E '^[0-9a-fA-F]+ T bsd_lcd_terminal_getc$' build/r16-symbols.txt
-          echo R23_TOUCH_INPUT_LINK_PASS
           echo R22_LCD_MIRROR_LINK_PASS
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
             --elf build/nuttx --bin build/nuttx.bin \
@@ -128,7 +123,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r23-elf-bin-map
+          name: simhbsd-r24-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map
