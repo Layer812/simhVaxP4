@@ -67,10 +67,18 @@ if (!sim_rem_master_mode) {
     return SCPE_OK;
 }
 }
+static t_stat sim_os_putchar (int32 out)
+{
+char c;
+c = out;
+if (write (1, &c, 1)) {};
+return SCPE_OK;
+}
 '''
 b=m.patch_console(console)
 assert b.count('bsd_vax_keyboard_dequeue(&key)')==1
-assert b.count('SCPE_KFLAG')==3 and b.count('CONFIG_SIMHP4_NUTTX_VAX')==4
+assert b.count('bsd_lcd_terminal_putc((unsigned char)c)') == 1
+assert b.count('SCPE_KFLAG')==3 and b.count('CONFIG_SIMHP4_NUTTX_VAX')==5
 assert 'if (c == (SCPE_KFLAG | 010)) c = SCPE_KFLAG | 0177;' in b
 assert b.index('bsd_vax_keyboard_dequeue(&key)') < b.index('if (c == (SCPE_KFLAG | 010))') < b.index('if (c == SCPE_STOP)')
 should_fail(lambda:m.patch_console(console.replace('if (c == SCPE_STOP)', 'if (c == SCPE_BREAK)')), 'ANCHOR_MISMATCH')

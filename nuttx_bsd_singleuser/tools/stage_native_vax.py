@@ -122,6 +122,19 @@ if (!sim_rem_master_mode) {'''
     # before the unique public function, after all original header directives.
     call = 't_stat sim_poll_kbd (void)\n{'
     text = unique_replace(text, call, '#if defined(CONFIG_SIMHP4_NUTTX_VAX)\n' + header + '#endif\n\n' + call)
+    # R22: mirror actual POSIX console bytes, without replacing USB output.
+    out_anchor = '''c = out;
+if (write (1, &c, 1)) {};
+return SCPE_OK;'''
+    out_nuttx = '''c = out;
+if (write (1, &c, 1)) {};
+#if defined(CONFIG_SIMHP4_NUTTX_VAX)
+bsd_lcd_terminal_putc((unsigned char)c);
+#endif
+return SCPE_OK;'''
+    text = unique_replace(text, out_anchor, out_nuttx)
+    text = unique_replace(text, '#include "bsd_singleuser_boot.h"\\n',
+                          '#include "bsd_singleuser_boot.h"\\n#include "bsd_lcd_terminal.h"\\n')
     return text
 
 

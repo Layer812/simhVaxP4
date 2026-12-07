@@ -60,6 +60,7 @@ jobs:
             --nuttx "$GITHUB_WORKSPACE/nuttx"
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r15_sd_readonly.py \
             --nuttx "$GITHUB_WORKSPACE/nuttx"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r22_lcd_fallback.py --nuttx "$GITHUB_WORKSPACE/nuttx"
       - name: NuttX CMake ESP32-P4 Tab5 configure
         shell: bash
         run: |
@@ -81,6 +82,9 @@ jobs:
           grep '^CONFIG_SYSTEM_NSH=y$' build/.config
           grep '^CONFIG_NSH_CONSOLE=y$' build/.config
           grep '^# CONFIG_SYSTEM_NXINIT is not set$' build/.config
+          grep '^CONFIG_ESP32P4_TAB5_LCD_ST7123=y$' build/.config
+          grep '^CONFIG_FB_UPDATE=y$' build/.config
+          echo R22_LCD_CONFIG_PASS
           echo R17_DIRECT_NSH_NO_INIT_RC_CONFIG_PASS
       - name: Compile 47 VAX sources
         shell: bash
@@ -105,6 +109,8 @@ jobs:
           echo R18_AUTOBOOT_LINK_PASS
           riscv-none-elf-strings build/nuttx | grep -F 'R21_VAX_HALTED_HOST_RESOURCES_RELEASED' > build/r21-halt-proof.txt
           echo R21_HALT_REPORT_LINK_PASS
+          grep -E '^[0-9a-fA-F]+ T bsd_lcd_terminal_putc$' build/r16-symbols.txt
+          echo R22_LCD_MIRROR_LINK_PASS
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
             --elf build/nuttx --bin build/nuttx.bin \
             --revision "$GITHUB_SHA" --output build/simhbsd_r15_manifest.json
@@ -117,7 +123,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r21-elf-bin-map
+          name: simhbsd-r22-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map

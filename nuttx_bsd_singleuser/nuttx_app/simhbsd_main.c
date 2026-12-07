@@ -14,6 +14,7 @@
 #include "bsd_vax_guest_ram.h"
 #include "bsd_board_psram.h"
 #include "bsd_vax_keyboard_nuttx.h"
+#include "bsd_lcd_terminal.h"
 
 /* Strong board override mandatory to boot. Weak fallback is fail-closed:
  * no implicit libc malloc, no claim that the NuttX heap is PSRAM. */
@@ -113,7 +114,9 @@ int main(int argc, char **argv)
    * ROM BDR status independently. No second emulated CPU or fictitious IRQ. */
   printf("R16_KA630_BOOT_BEGIN\n");
   fflush(stdout);
+  bsd_lcd_terminal_init(); /* optional; USB boot works if FB unavailable */
   status = run_cmd(RU_BOOT,"CPU");
+  bsd_lcd_terminal_finish();
   /* A real kernel HALT is a normal SIMH stop, not an emulator error.
    * It proves the CPU stopped, not that guest filesystems were synced.
    * Never power off automatically on a generic HALT/panic. */
