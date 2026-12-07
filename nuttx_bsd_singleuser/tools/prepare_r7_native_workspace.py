@@ -9,6 +9,22 @@ APPS_SHA = "5879808b8ee175d9a3e77954014c38aef8ee8019"
 NEEDED = {
     "CONFIG_MM_KERNEL_HEAP":"y",
     "CONFIG_ARCH_SETJMP_H":"y",
+    # Pinned Tab5 native SPI3 SD wiring (NuttX upstream sdmmc_spi config).
+    # Hardware writes are not enabled by the guest; the VFS mount is RO.
+    "CONFIG_BOARD_LATE_INITIALIZE":"y",
+    "CONFIG_ESPRESSIF_LDO":"y",
+    "CONFIG_ESPRESSIF_SPI3":"y",
+    "CONFIG_ESPRESSIF_SPI3_CLKPIN":"43",
+    "CONFIG_ESPRESSIF_SPI3_CSPIN":"42",
+    "CONFIG_ESPRESSIF_SPI3_MISOPIN":"39",
+    "CONFIG_ESPRESSIF_SPI3_MOSIPIN":"44",
+    "CONFIG_MMCSD":"y",
+    "CONFIG_MMCSD_SPI":"y",
+    "CONFIG_MMCSD_HAVE_CARDDETECT":"n",
+    "CONFIG_MMCSD_HAVE_WRITEPROTECT":"n",
+    "CONFIG_NSH_MMCSDSPIPORTNO":"3",
+    "CONFIG_FS_FAT":"y",
+
     "CONFIG_ESPRESSIF_SPIRAM":"y",
     "CONFIG_ESPRESSIF_SPIRAM_USER_HEAP":"y",
     "CONFIG_ESPRESSIF_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY":"y",
@@ -39,7 +55,10 @@ def prepare(repo, nuttx, apps):
     for key,value in NEEDED.items():
         lines = [line for line in lines if not line.startswith(key+"=")
                  and line.strip()!="# "+key+" is not set"]
-        lines.append(key+"="+value)
+        if value == "n":
+            lines.append("# "+key+" is not set")
+        else:
+            lines.append(key+"="+value)
     # The stock NSH board selects a ROMFS payload that is not supplied by
     # this isolated first-shell build, leaving romfs_img unresolved.
     # Keep the general filesystem driver available; only remove the
