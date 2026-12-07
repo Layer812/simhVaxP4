@@ -103,6 +103,8 @@ jobs:
           grep -E '^[0-9a-fA-F]+ T simhbsd_main$' build/r16-symbols.txt
           riscv-none-elf-strings build/nuttx | grep -F 'R18_AUTOBOOT_SIMHBSD_BEGIN' > build/r18-autoboot-proof.txt
           echo R18_AUTOBOOT_LINK_PASS
+          riscv-none-elf-strings build/nuttx | grep -F 'R21_VAX_HALTED_HOST_RESOURCES_RELEASED' > build/r21-halt-proof.txt
+          echo R21_HALT_REPORT_LINK_PASS
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
             --elf build/nuttx --bin build/nuttx.bin \
             --revision "$GITHUB_SHA" --output build/simhbsd_r15_manifest.json
@@ -115,7 +117,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r20-elf-bin-map
+          name: simhbsd-r21-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map

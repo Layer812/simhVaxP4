@@ -86,6 +86,14 @@ def patch_console(text: str) -> str:
 #define TCSETATTR_ACTION TCSANOW
 #endif'''
     text = unique_replace(text, tty_action, tty_nuttx)
+    # R21: USB terminal Backspace is ASCII BS, Quasijarus erase is DEL.
+    # Convert only real local input; keep the ROM FIFO and control codes.
+    bs_anchor = '    if (c == SCPE_STOP) {                                   /* ^E */'
+    bs_nuttx = '''#if defined(CONFIG_SIMHP4_NUTTX_VAX)
+    if (c == (SCPE_KFLAG | 010)) c = SCPE_KFLAG | 0177;
+#endif
+    if (c == SCPE_STOP) {                                   /* ^E */'''
+    text = unique_replace(text, bs_anchor, bs_nuttx)
     anchor = '''if (sim_send_poll_data (&sim_con_send, &c))                 /* injected input characters available? */
     return c;
 if (!sim_rem_master_mode) {'''

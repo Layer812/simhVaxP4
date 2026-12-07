@@ -71,6 +71,7 @@ int main(int argc, char **argv)
     return 4;
   }
 
+  int vax_halted = 0;
   bsd_guest_session session = {0};
   bsd_guest_boot_worker worker = {0};
   const bsd_rq0_runtime_config cfg = {
@@ -113,7 +114,13 @@ int main(int argc, char **argv)
   printf("R16_KA630_BOOT_BEGIN\n");
   fflush(stdout);
   status = run_cmd(RU_BOOT,"CPU");
-  rc = (status == SCPE_OK) ? 0 : -EIO;
+  /* A real kernel HALT is a normal SIMH stop, not an emulator error.
+   * It proves the CPU stopped, not that guest filesystems were synced.
+   * Never power off automatically on a generic HALT/panic. */
+  vax_halted = (SCPE_BARE_STATUS(status) == STOP_HALT);
+  rc = (status == SCPE_OK || vax_halted) ? 0 : -EIO;
+  printf("R21_VAX_EXECUTOR_RETURN status=%d halt=%d\n", (int)status, vax_halted);
+  fflush(stdout);
   const int boot_result = bsd_guest_boot_worker_status(&worker);
   if (boot_result < 0) rc = boot_result;
   if (boot_result == 0) rc = -EIO; /* not accepted as booted */
@@ -126,7 +133,10 @@ int main(int argc, char **argv)
 
 console_cleanup:
   /* sim_ttclose is called only after confirmed sim_ttinit success. */
-  (void)sim_ttclose();
+  if (sim_ttclose() != SCPE_OK) {
+    fprintf(stderr,"R21_CONSOLE_CLOSE_FAILED\n");
+    rc = -EIO;
+  }
 cleanup:
   /* run_cmd has returned or was not started: no in-flight VAX execution.
    * A failed detach retains PSRAM and must block unbinding. */
@@ -142,5 +152,10 @@ finished:
     M = NULL;
   }
   if (bsd_vax_guest_ram_unbind()) return 8;
+  if (vax_halted && !rc) {
+    printf("R21_VAX_HALTED_HOST_RESOURCES_RELEASED\n");
+    printf("Host stopped. Volatile disk changes discarded; verify guest sync before power off.\n");
+    fflush(stdout);
+  }
   return rc ? 1 : 0;
 }
