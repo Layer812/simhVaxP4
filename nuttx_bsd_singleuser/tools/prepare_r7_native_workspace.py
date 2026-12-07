@@ -9,6 +9,12 @@ APPS_SHA = "5879808b8ee175d9a3e77954014c38aef8ee8019"
 NEEDED = {
     "CONFIG_MM_KERNEL_HEAP":"y",
     "CONFIG_ARCH_SETJMP_H":"y",
+    # R17 physical R16 boot: NXInit requires /etc/init.d/init.rc, absent
+    # in our intentionally ROMFS-free image. Start native NSH directly.
+    "CONFIG_INIT_ENTRYPOINT":'"nsh_main"',
+    "CONFIG_SYSTEM_NXINIT":"n",
+    "CONFIG_SYSTEM_NSH":"y",
+    "CONFIG_NSH_CONSOLE":"y",
     # Pinned Tab5 native SPI3 SD wiring (NuttX upstream sdmmc_spi config).
     # Hardware writes are not enabled by the guest; the VFS mount is RO.
     "CONFIG_BOARD_LATE_INITIALIZE":"y",

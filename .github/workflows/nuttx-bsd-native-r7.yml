@@ -75,6 +75,11 @@ jobs:
           grep '^CONFIG_MMCSD_SPI=y' build/.config
           grep '^CONFIG_ESPRESSIF_SPI3=y' build/.config
           grep '^CONFIG_BOARD_LATE_INITIALIZE=y' build/.config
+          grep '^CONFIG_INIT_ENTRYPOINT="nsh_main"$' build/.config
+          grep '^CONFIG_SYSTEM_NSH=y$' build/.config
+          grep '^CONFIG_NSH_CONSOLE=y$' build/.config
+          grep '^# CONFIG_SYSTEM_NXINIT is not set$' build/.config
+          echo R17_DIRECT_NSH_NO_INIT_RC_CONFIG_PASS
       - name: Compile 47 VAX sources
         shell: bash
         run: |
@@ -90,6 +95,9 @@ jobs:
           riscv-none-elf-nm --defined-only build/nuttx > build/r16-symbols.txt
           grep -E '^[0-9a-fA-F]+ T simhp4_board_psram$' build/r16-symbols.txt
           echo R16_STRONG_BOARD_PSRAM_LINK_PASS
+          grep -E '^[0-9a-fA-F]+ T nsh_main$' build/r16-symbols.txt
+          if grep -E '^[0-9a-fA-F]+ T init_main$' build/r16-symbols.txt; then exit 1; fi
+          echo R17_DIRECT_NSH_LINK_PASS
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
             --elf build/nuttx --bin build/nuttx.bin \
             --revision "$GITHUB_SHA" --output build/simhbsd_r15_manifest.json
@@ -102,7 +110,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r16-elf-bin-map
+          name: simhbsd-r17-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map

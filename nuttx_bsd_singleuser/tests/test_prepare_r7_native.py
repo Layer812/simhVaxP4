@@ -12,7 +12,9 @@ with tempfile.TemporaryDirectory() as tmp:
     (app/"CMakeLists.txt").write_text("# fixture\n")
     (app/"Kconfig").write_text("# fixture\n")
     base=nuttx/"boards/risc-v/esp32p4/esp32p4-tab5/configs/nsh/defconfig"
-    base.parent.mkdir(parents=True);base.write_text("CONFIG_ESPRESSIF_SPIRAM=y\n")
+    base.parent.mkdir(parents=True)
+    original='CONFIG_ESPRESSIF_SPIRAM=y\nCONFIG_INIT_ENTRYPOINT="init_main"\nCONFIG_SYSTEM_NXINIT=y\nCONFIG_ETC_ROMFS=y\n'
+    base.write_text(original)
     for x in (nuttx,apps):
         subprocess.run(["git","-C",str(x),"init","-q"],check=True)
         subprocess.run(["git","-C",str(x),"-c","user.name=Test","-c",
@@ -26,7 +28,9 @@ with tempfile.TemporaryDirectory() as tmp:
     for k,v in m.NEEDED.items():
         expected = "# "+k+" is not set" if v == "n" else k+"="+v
         assert generated.read_text().count(expected)==1, expected
-    assert base.read_text()=="CONFIG_ESPRESSIF_SPIRAM=y\n"
+    assert 'CONFIG_INIT_ENTRYPOINT="init_main"' not in generated.read_text()
+    assert "CONFIG_SYSTEM_NXINIT=y" not in generated.read_text()
+    assert base.read_text()==original
     assert (apps/"external/simhbsd").is_symlink()
     try: m.prepare(repo,nuttx,apps);raise AssertionError("overwrite allowed")
     except FileExistsError: pass
