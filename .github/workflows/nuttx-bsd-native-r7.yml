@@ -41,6 +41,7 @@ jobs:
           command -v cmake
           command -v ninja
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_prepare_r7_native.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r18_autoboot.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_nuttx_cmake.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_native_vax_stage.py
           python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r8_sock_host.py
@@ -52,6 +53,7 @@ jobs:
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r7_native_workspace.py \
             --repo "$GITHUB_WORKSPACE/simhVaxP4" --nuttx "$GITHUB_WORKSPACE/nuttx" \
             --apps "$GITHUB_WORKSPACE/apps"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r18_autoboot.py --apps "$GITHUB_WORKSPACE/apps"
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/stage_native_vax.py \
             --repo "$GITHUB_WORKSPACE/simhVaxP4" --output "$GITHUB_WORKSPACE/r7_stage"
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r13_memory.py \
@@ -98,6 +100,9 @@ jobs:
           grep -E '^[0-9a-fA-F]+ T nsh_main$' build/r16-symbols.txt
           if grep -E '^[0-9a-fA-F]+ T init_main$' build/r16-symbols.txt; then exit 1; fi
           echo R17_DIRECT_NSH_LINK_PASS
+          grep -E '^[0-9a-fA-F]+ T simhbsd_main$' build/r16-symbols.txt
+          riscv-none-elf-strings build/nuttx | grep -F 'R18_AUTOBOOT_SIMHBSD_BEGIN' > build/r18-autoboot-proof.txt
+          echo R18_AUTOBOOT_LINK_PASS
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
             --elf build/nuttx --bin build/nuttx.bin \
             --revision "$GITHUB_SHA" --output build/simhbsd_r15_manifest.json
@@ -110,7 +115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r17-elf-bin-map
+          name: simhbsd-r18-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map
