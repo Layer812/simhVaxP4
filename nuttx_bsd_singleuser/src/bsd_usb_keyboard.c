@@ -26,6 +26,7 @@ static atomic_uint head,tail;
 static atomic_int stop,armed;
 static pthread_t thread;
 static int started;
+static int poisoned; /* failed TinyUSB lifecycle requires physical reset */
 static int worker_result;
 static uint8_t dev,hid_index;
 static bool stalled;
@@ -112,12 +113,15 @@ static void *worker(void *unused)
  worker_result=0;
  int fd=open("/dev/i2c0",O_RDWR);
  if(fd<0){fprintf(stderr,"R26_USB_VBUS_UNAVAILABLE\n");return NULL;}
+ if(!vbus(fd,false)){
+   fprintf(stderr,"R26_USB_VBUS_DISABLE_FAILED\n");close(fd);return NULL;
+ }
  if(bsd_usbhs_prepare()){
    fprintf(stderr,"R26_USB_HS_PREPARE_FAILED\n");close(fd);return NULL;
  }
  const tusb_rhport_init_t init={.role=TUSB_ROLE_HOST,.speed=TUSB_SPEED_HIGH};
  bool host=tusb_rhport_init(1,&init);
- if(!host){fprintf(stderr,"R26_USB_HOST_INIT_FAILED\n");goto release;}
+ if(!host){poisoned=1;fprintf(stderr,"R26_USB_HOST_INIT_FAILED_USB_DISABLED\n");goto release;}
  if(!vbus(fd,true)){fprintf(stderr,"R26_USB_VBUS_ENABLE_FAILED\n");goto cleanup;}
  printf("R26_USB_A_HOST_READY\n");fflush(stdout);
  while(!atomic_load_explicit(&stop,memory_order_acquire)){
@@ -128,14 +132,14 @@ static void *worker(void *unused)
  }
 cleanup:
  if(!vbus(fd,false))worker_result=1;
- if(!tuh_deinit(1))worker_result=1;
+ if(!tuh_deinit(1)){worker_result=1;poisoned=1;}
 release:
  bsd_usbhs_release();close(fd);dev=0;
  return NULL;
 }
 void bsd_usb_keyboard_start(void)
 {
- if(started)return;
+ if(started||poisoned)return;
  atomic_store(&head,0);atomic_store(&tail,0);
  atomic_store(&stop,0);atomic_store(&armed,0);
  dev=0;stalled=false;worker_result=0;memset(&keys,0,sizeof(keys));

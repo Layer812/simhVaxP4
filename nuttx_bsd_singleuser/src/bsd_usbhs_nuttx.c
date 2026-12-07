@@ -56,5 +56,6 @@ void bsd_usbhs_release(void)
   up_disable_irq(ESP_IRQ_USB_OTG);
   esp_teardown_irq(USB_OTG_INTR_SOURCE,cpuint);
   cpuint=-1;
-  PERIPH_RCC_ATOMIC(){_usb_utmi_ll_enable_bus_clock(false);}
+  /* Stop HS controller even after a partially completed TinyUSB init. */
+  PERIPH_RCC_ATOMIC(){_usb_utmi_ll_reset_register();_usb_utmi_ll_enable_bus_clock(false);}
 }
