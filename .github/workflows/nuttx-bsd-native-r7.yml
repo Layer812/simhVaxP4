@@ -88,28 +88,7 @@ jobs:
           test -s build/nuttx
           test -s build/nuttx.bin
           riscv-none-elf-nm --defined-only build/nuttx > build/r16-symbols.txt
-          grep -E '^[0-9a-fA-F]+ T simhp4_board_psram
-          python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
-            --elf build/nuttx --bin build/nuttx.bin \
-            --revision "$GITHUB_SHA" --output build/simhbsd_r15_manifest.json
-          echo R15_NATIVE_ELF_BIN_PASS_NO_FLASH
-      - name: Report internal SRAM usage after linker attempt
-        if: always()
-        shell: bash
-        run: python3 simhVaxP4/nuttx_bsd_singleuser/tools/report_r11_link_map.py
-      - name: Save NuttX ELF and linker map (build artifacts only)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: simhbsd-r16-elf-bin-map
-          path: |
-            build/nuttx
-            build/nuttx.map
-            build/nuttx.bin
-            build/simhbsd_r15_manifest.json
-          if-no-files-found: ignore
-          retention-days: 7
- build/r16-symbols.txt
+          grep -E '^[0-9a-fA-F]+ T simhp4_board_psram$' build/r16-symbols.txt
           echo R16_STRONG_BOARD_PSRAM_LINK_PASS
           python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
             --elf build/nuttx --bin build/nuttx.bin \
@@ -123,7 +102,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r15-elf-bin-map
+          name: simhbsd-r16-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map
