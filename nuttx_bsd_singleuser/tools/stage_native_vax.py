@@ -133,8 +133,8 @@ bsd_lcd_terminal_putc((unsigned char)c);
 #endif
 return SCPE_OK;'''
     text = unique_replace(text, out_anchor, out_nuttx)
-    text = unique_replace(text, '#include "bsd_singleuser_boot.h"\\n',
-                          '#include "bsd_singleuser_boot.h"\\n#include "bsd_lcd_terminal.h"\\n')
+    text = unique_replace(text, '#include "bsd_singleuser_boot.h"\n',
+                          '#include "bsd_singleuser_boot.h"\n#include "bsd_lcd_terminal.h"\n')
     return text
 
 
