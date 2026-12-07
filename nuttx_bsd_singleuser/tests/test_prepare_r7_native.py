@@ -23,7 +23,9 @@ with tempfile.TemporaryDirectory() as tmp:
     generated=base.parent.parent/"bsd_singleuser/defconfig"
     assert generated.read_text().count("# CONFIG_ETC_ROMFS is not set") == 1
     assert "CONFIG_ETC_ROMFS=y" not in generated.read_text()
-    for k,v in m.NEEDED.items(): assert generated.read_text().count(k+"="+v)==1
+    for k,v in m.NEEDED.items():
+        expected = "# "+k+" is not set" if v == "n" else k+"="+v
+        assert generated.read_text().count(expected)==1, expected
     assert base.read_text()=="CONFIG_ESPRESSIF_SPIRAM=y\n"
     assert (apps/"external/simhbsd").is_symlink()
     try: m.prepare(repo,nuttx,apps);raise AssertionError("overwrite allowed")
