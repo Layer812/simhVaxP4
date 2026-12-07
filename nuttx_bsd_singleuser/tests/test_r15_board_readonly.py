@@ -18,4 +18,13 @@ try:
     m.patch_text(src.replace(m.OLD,"mount_nosuch()",1))
     raise AssertionError("missing second read-only mount detection")
 except ValueError: pass
+csrc = ("set(SRCS esp32p4_boot.c esp32p4_bringup.c)\n"
+        "if(CONFIG_ESP32P4_TAB5_LCD)\n  list(APPEND SRCS display.c)\nendif()\n")
+cpatch = m.patch_board_cmake(csrc)
+assert cpatch.count("esp32p4_sd_power.c") == 1
+assert cpatch.count("if(CONFIG_MMCSD_SPI)") == 1
+try:
+    m.patch_board_cmake(cpatch)
+    raise AssertionError("repeated CMake source insert allowed")
+except ValueError: pass
 print("PASS R15 two-attempt SD read-only mount guard")

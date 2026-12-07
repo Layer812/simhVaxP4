@@ -37,3 +37,14 @@ ELF・BIN・MAP・JSONをGitHub Actions ZIPへ添付する。
 Tab5実機電源初期化、SPI実速度、SD読取、PSRAM、BDR診断、RQ0、
 4.3BSD # プロンプト。これらはCIのコンパイル成功とは区別。
 NO FLASH / NO SD WRITE / NO COM9。実機手動リセットを阻害しない。
+
+## R15 FIX2 — 2026-12-07 実リンカの追加修正
+
+R15 FIX1 Actions #47725211290 は全ホスト試験・CMake・47ソースクロスコンパイルがPASS。
+最終リンクで `esp32p4_bringup.c: undefined reference to tab5_sd_card_power` が1件のみ発生。
+Pinned NuttX Tab5の `src/Make.defs` には `CONFIG_MMCSD_SPI=y` で
+`esp32p4_sd_power.c` を加える記載がある一方、`src/CMakeLists.txt` にはない。
+FIX2は従来のソース本体に触れず、使い捨てNuttXチェックアウトのボードCMakeに
+`if(CONFIG_MMCSD_SPI) list(APPEND SRCS esp32p4_sd_power.c) endif()`
+だけ追加。SHAとアンカーを固定して、修正ずれ・二重適用を拒否。
+NuttX／R80原本保護。NO FLASH / NO SD WRITE / NO COM9。
