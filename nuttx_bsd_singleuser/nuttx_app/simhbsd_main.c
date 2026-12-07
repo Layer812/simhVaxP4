@@ -16,6 +16,9 @@
 #include "bsd_vax_keyboard_nuttx.h"
 #include "bsd_lcd_terminal.h"
 #include "bsd_a164_keyboard.h"
+#ifdef SIMHP4_USB_HOST
+#include "bsd_usb_keyboard.h"
+#endif
 
 /* Strong board override mandatory to boot. Weak fallback is fail-closed:
  * no implicit libc malloc, no claim that the NuttX heap is PSRAM. */
@@ -117,8 +120,14 @@ int main(int argc, char **argv)
   fflush(stdout);
   bsd_lcd_terminal_init(); /* optional; USB boot works if FB unavailable */
   bsd_a164_start(); /* optional independent I2C worker; COM9 remains active */
+  #ifdef SIMHP4_USB_HOST
+  bsd_usb_keyboard_start();
+  #endif
   status = run_cmd(RU_BOOT,"CPU");
   int keyboard_stop = bsd_a164_stop();
+#ifdef SIMHP4_USB_HOST
+  if (bsd_usb_keyboard_stop()) keyboard_stop = 1;
+#endif
   bsd_lcd_terminal_finish();
   /* A real kernel HALT is a normal SIMH stop, not an emulator error.
    * It proves the CPU stopped, not that guest filesystems were synced.

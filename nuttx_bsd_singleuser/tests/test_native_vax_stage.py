@@ -78,8 +78,8 @@ return SCPE_OK;
 b=m.patch_console(console)
 assert b.count('bsd_vax_keyboard_dequeue(&key)')==1
 assert b.count('bsd_lcd_terminal_putc((unsigned char)c)') == 1
-assert b.index('simhp4_vax_keyboard_dequeue_count() < boot_len') < b.index('bsd_a164_getc()') < b.index('if (!sim_rem_master_mode)')
-assert b.count('SCPE_KFLAG')==4 and b.count('CONFIG_SIMHP4_NUTTX_VAX')==5
+assert b.index('simhp4_vax_keyboard_dequeue_count() < boot_len') < b.index('bsd_usb_keyboard_getc()') < b.index('bsd_a164_getc()') < b.index('if (!sim_rem_master_mode)')
+assert b.count('SCPE_KFLAG')==5 and b.count('CONFIG_SIMHP4_NUTTX_VAX')==5
 assert 'if (c == (SCPE_KFLAG | 010)) c = SCPE_KFLAG | 0177;' in b
 assert b.index('bsd_vax_keyboard_dequeue(&key)') < b.index('if (c == (SCPE_KFLAG | 010))') < b.index('if (c == SCPE_STOP)')
 should_fail(lambda:m.patch_console(console.replace('if (c == SCPE_STOP)', 'if (c == SCPE_BREAK)')), 'ANCHOR_MISMATCH')
