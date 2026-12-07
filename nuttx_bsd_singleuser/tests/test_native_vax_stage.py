@@ -64,6 +64,9 @@ b=m.patch_console(console)
 assert b.count('bsd_vax_keyboard_dequeue(&key)')==1
 assert b.count('SCPE_KFLAG')==1 and b.count('CONFIG_SIMHP4_NUTTX_VAX')==2
 assert b.index('bsd_vax_keyboard_dequeue') < b.index('if (!sim_rem_master_mode)')
+assert 'bsd_singleuser_boot_command(&boot_len)' in b
+assert 'if (simhp4_vax_keyboard_dequeue_count() < boot_len) return SCPE_OK;' in b
+assert 'if (got < 0) return SCPE_TTYERR;\n    return SCPE_OK;' not in b
 should_fail(lambda:m.patch_console(console.replace('sim_send_poll_data','sim_send_data')), 'ANCHOR_MISMATCH')
 
 stddev='''if (data & CSR_DONE)                                    /* Interrupt Acked? */

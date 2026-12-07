@@ -77,18 +77,22 @@ if (!sim_rem_master_mode) {'''
 #if defined(CONFIG_SIMHP4_NUTTX_VAX)
     /* Only the NuttX build uses the FIFO. Preserve the stock SIMH
      * parser/TTY/IRQ path, consume at most one byte per guest poll,
-     * and ACK only on actual consumption (not on enqueue). */
+     * and ACK only on actual consumption (not on enqueue).
+     * Manual input is gated until every fixed ROM boot byte is consumed. */
     {
     uint8_t key = 0;
     int got = bsd_vax_keyboard_dequeue(&key);
     if (got > 0) return ((t_stat)key | SCPE_KFLAG);
     if (got < 0) return SCPE_TTYERR;
-    return SCPE_OK;
+    size_t boot_len = 0;
+    (void)bsd_singleuser_boot_command(&boot_len);
+    if (simhp4_vax_keyboard_dequeue_count() < boot_len) return SCPE_OK;
+    /* After ROM injection, fall through to the stock POSIX TTY path. */
     }
 #endif
 if (!sim_rem_master_mode) {'''
     text = unique_replace(text, anchor, replacement)
-    header = '#include "bsd_vax_keyboard_nuttx.h"\n'
+    header = '#include "bsd_vax_keyboard_nuttx.h"\n#include "bsd_singleuser_boot.h"\n'
     # No need to guess the SIMH header include location: inject immediately
     # before the unique public function, after all original header directives.
     call = 't_stat sim_poll_kbd (void)\n{'

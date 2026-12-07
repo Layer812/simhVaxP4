@@ -17,8 +17,11 @@
 
 /* Strong board override mandatory to boot. Weak fallback is fail-closed:
  * no implicit libc malloc, no claim that the NuttX heap is PSRAM. */
+#if !defined(CONFIG_SIMHP4_NUTTX_VAX)
+/* Host fixture only; native link requires the real strong board hook. */
 __attribute__((weak)) int simhp4_board_psram(struct simhp4_board_psram *out)
 { (void)out; return -ENOSYS; }
+#endif
 
 static void *external_cow_alloc(void *ctx, size_t bytes, size_t align)
 {
@@ -59,6 +62,8 @@ int main(int argc, char **argv)
     fprintf(stderr,"simhbsd: external PSRAM board hook missing; refusing boot\n");
     return 3;
   }
+  printf("R16_BOARD_PSRAM_HOOK_PASS\n");
+  fflush(stdout);
   int bound = bsd_vax_guest_ram_bind(ps.context, ps.alloc,
                                      ps.release, ps.external);
   if (bound) {
@@ -80,6 +85,8 @@ int main(int argc, char **argv)
     fprintf(stderr,"simhbsd: readonly disk/PSRAM preflight failed %d\n",rc);
     goto finished;
   }
+  printf("R16_READONLY_DISK_COW_PREPARED\n");
+  fflush(stdout);
   if (sim_finit() != 1) { rc = -EIO; goto cleanup; }
   if (sim_timer_init()) { rc = -EIO; goto cleanup; }
   if (sim_ttinit() != SCPE_OK) { rc = -EIO; goto cleanup; }
@@ -94,6 +101,8 @@ int main(int argc, char **argv)
   if (!simhp4_vax_keyboard_init()) { rc = -ENOMEM; goto console_cleanup; }
   rc = bsd_guest_attach_rq0(&session);
   if (rc) goto console_cleanup;
+  printf("R16_RQ0_ATTACHED\n");
+  fflush(stdout);
   rc = bsd_guest_arm_singleuser(&session);
   if (rc) goto console_cleanup;
   rc = bsd_guest_boot_worker_start(&worker, &session);
@@ -101,6 +110,8 @@ int main(int argc, char **argv)
 
   /* A blocking real VAX CPU executor on Core0; the POSIX worker consumes
    * ROM BDR status independently. No second emulated CPU or fictitious IRQ. */
+  printf("R16_KA630_BOOT_BEGIN\n");
+  fflush(stdout);
   status = run_cmd(RU_BOOT,"CPU");
   rc = (status == SCPE_OK) ? 0 : -EIO;
   const int boot_result = bsd_guest_boot_worker_status(&worker);
