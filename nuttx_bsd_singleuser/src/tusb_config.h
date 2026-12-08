@@ -8,7 +8,9 @@
 #define CFG_TUD_ENABLED 0
 #define CFG_TUH_DEVICE_MAX 1
 #define CFG_TUH_HUB 0
-#define CFG_TUH_HID 2
+#define CFG_TUH_HID 4
+/* Never emit RISC-V ebreak for a recoverable USB protocol assertion. */
+#define CFG_TUSB_DEBUG_BREAKPOINT r26_usb_assert_fault
 #define CFG_TUH_HID_EPIN_BUFSIZE 64
 #define CFG_TUH_HID_EPOUT_BUFSIZE 64
 #define CFG_TUH_ENUMERATION_BUFSIZE 512

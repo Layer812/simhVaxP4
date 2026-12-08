@@ -63,6 +63,27 @@ TU_ATTR_ALWAYS_INLINE static inline bool dfifo_flush_tx""")
         (folder/name).write_text(body)
     print("R26_FIX2_BOUNDED_HOST_INIT_STAGED")
 
+def keyboard_only(root):
+    """This firmware owns a terminal keyboard, not general HID interfaces."""
+    rel="src/class/hid/hid_host.c"
+    if git(root,"hash-object",rel)!="532f759a9ba171bd9c61ec5a47e1bee09cfa1227":
+        raise ValueError("R26 FIX3 HID source mismatch")
+    p=root/rel
+    c=p.read_text()
+    c=replace_exact(c,"  TU_VERIFY(TUSB_CLASS_HID == desc_itf->bInterfaceClass, 0);",
+        """  TU_VERIFY(TUSB_CLASS_HID == desc_itf->bInterfaceClass, 0);
+  /* R26 FIX3: unsupported composite HID interfaces are skipped before
+   * allocating a slot or opening endpoints. Only alternate 0 boot keyboards.
+   * usbh enum_parse_configuration_desc already handles driver open=0. */
+  TU_VERIFY(desc_itf->bInterfaceSubClass == HID_SUBCLASS_BOOT &&
+            desc_itf->bInterfaceProtocol == HID_ITF_PROTOCOL_KEYBOARD &&
+            desc_itf->bAlternateSetting == 0 &&
+            desc_itf->bInterfaceNumber < CFG_TUH_INTERFACE_MAX, 0);""")
+    c=replace_exact(c,"  TU_ASSERT(p_hid, 0); // not enough interface, try to increase CFG_TUH_HID",
+        "  TU_VERIFY(p_hid, 0); // unsupported additional interface; do not trap")
+    p.write_text(c)
+    print("R26_FIX3_BOOT_KEYBOARD_CLASS_FILTER_STAGED")
+
 def main():
     p=argparse.ArgumentParser()
     for key in ("repo","nuttx","tinyusb"):p.add_argument("--"+key,required=True,type=Path)
@@ -80,6 +101,7 @@ def main():
     if text.count(anchor)!=1:raise ValueError("R26 native arch target anchor mismatch")
     text=text.replace(anchor,anchor+'\nif(DEFINED SIMHP4_TINYUSB_DIR)\n  target_sources(arch PRIVATE "${SIMHP4_NUTTX_REPO_DIR}/nuttx_bsd_singleuser/src/bsd_usbhs_nuttx.c")\nendif()\n')
     bounded_init(a.tinyusb)
+    keyboard_only(a.tinyusb)
     orig.write_text((a.repo/"nuttx_bsd_singleuser/src/dwc2_esp32_nuttx.h").read_text())
     arch.write_text(text)
     print("R26_PINNED_REAL_TINYUSB_NATIVE_GLUE_STAGED_NO_FLASH")

@@ -20,6 +20,7 @@
 #include "tusb.h"
 extern int bsd_usbhs_prepare(void);
 extern void bsd_usbhs_release(void);
+extern bool bsd_usbhs_faulted(void);
 enum {QSIZE=256};
 static uint8_t queue[QSIZE];
 static atomic_uint head,tail;
@@ -121,18 +122,25 @@ static void *worker(void *unused)
  }
  const tusb_rhport_init_t init={.role=TUSB_ROLE_HOST,.speed=TUSB_SPEED_HIGH};
  bool host=tusb_rhport_init(1,&init);
- if(!host){poisoned=1;fprintf(stderr,"R26_USB_HOST_INIT_FAILED_USB_DISABLED\n");goto release;}
+ if(!host||bsd_usbhs_faulted()){poisoned=1;fprintf(stderr,"R26_USB_HOST_INIT_FAILED_USB_DISABLED\n");goto release;}
  if(!vbus(fd,true)){fprintf(stderr,"R26_USB_VBUS_ENABLE_FAILED\n");goto cleanup;}
  printf("R26_USB_A_HOST_READY\n");fflush(stdout);
  while(!atomic_load_explicit(&stop,memory_order_acquire)){
+   if(bsd_usbhs_faulted())break;
    tuh_task_ext(0,false);
+   if(bsd_usbhs_faulted())break;
    if(dev&&!stalled&&room()>=USB_KBD_MAX_BYTES&&tuh_hid_receive_ready(dev,hid_index))
      (void)tuh_hid_receive_report(dev,hid_index);
    nap(1);
  }
 cleanup:
  if(!vbus(fd,false))worker_result=1;
- if(!tuh_deinit(1)){worker_result=1;poisoned=1;}
+ if(bsd_usbhs_faulted()){
+   /* Partial class/endpoint allocation may be inconsistent. Avoid walking it.
+    * Release resets only the USB HS controller; no restart this boot. */
+   fprintf(stderr,"R26_FIX3_USB_ASSERT_ISOLATED_USB_DISABLED\n");
+   worker_result=1;poisoned=1;
+ } else if(!tuh_deinit(1)){worker_result=1;poisoned=1;}
 release:
  bsd_usbhs_release();close(fd);dev=0;
  return NULL;

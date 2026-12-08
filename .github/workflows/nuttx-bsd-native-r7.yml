@@ -128,7 +128,7 @@ jobs:
           grep -E '^[0-9a-fA-F]+ T bsd_lcd_terminal_putc$' build/r16-symbols.txt
           grep -E '^[0-9a-fA-F]+ T bsd_a164_getc$' build/r16-symbols.txt
           echo R25_A164_LINK_PASS
-          for sym in bsd_usb_keyboard_getc bsd_usbhs_prepare hcd_init hcd_int_handler tuh_hid_report_received_cb; do
+          for sym in bsd_usb_keyboard_getc bsd_usbhs_prepare hcd_init hcd_int_handler tuh_hid_report_received_cb r26_usb_assert_fault; do
             grep -E "^[0-9a-fA-F]+ [Tt] $sym$" build/r16-symbols.txt
           done
           echo R26_REAL_TINYUSB_HOST_LINK_PASS
@@ -145,7 +145,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simhbsd-r26-fix2-usb-experimental-elf-bin-map
+          name: simhbsd-r26-fix3-usb-experimental-elf-bin-map
           path: |
             build/nuttx
             build/nuttx.map
