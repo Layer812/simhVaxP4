@@ -1,0 +1,155 @@
+name: NuttX BSD R7 Native Cross-Build NO FLASH
+on:
+  push:
+    branches: [work/nuttx-bsd-singleuser-20261206]
+    paths: ["nuttx_bsd_singleuser/**", ".github/workflows/nuttx-bsd-native-r7.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: simhbsd-r7-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  esp32p4-tab5-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/apache/nuttx/apache-nuttx-ci-linux:latest
+    steps:
+      - name: Checkout isolated port
+        uses: actions/checkout@v4
+        with:
+          path: simhVaxP4
+      - name: Checkout pinned NuttX
+        uses: actions/checkout@v4
+        with:
+          repository: apache/nuttx
+          ref: 1eedefaeb0fd1b89a091c7f5b0860b4b624beb7b
+          path: nuttx
+          submodules: recursive
+      - name: Checkout pinned NuttX apps
+        uses: actions/checkout@v4
+        with:
+          repository: apache/nuttx-apps
+          ref: 5879808b8ee175d9a3e77954014c38aef8ee8019
+          path: apps
+      - name: Checkout pinned TinyUSB (experimental USB host only)
+        uses: actions/checkout@v4
+        with:
+          repository: hathach/tinyusb
+          ref: 67b2864fc64316545939631315237dd93b063cb6
+          path: tinyusb
+      - name: Verify native tools and stage SHA-pinned VAX
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v riscv-none-elf-gcc
+          command -v cmake
+          command -v ninja
+          cc -std=c11 -Wall -Wextra -Werror simhVaxP4/nuttx_bsd_singleuser/tests/test_r26_usb_hid.c -o /tmp/r26_usb_hid && /tmp/r26_usb_hid
+          cc -std=c11 -Wall -Wextra -Werror simhVaxP4/nuttx_bsd_singleuser/tests/test_r25_a164.c -o /tmp/r25_a164 && /tmp/r25_a164
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r25_lcd_erase.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_prepare_r7_native.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r18_autoboot.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_nuttx_cmake.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_native_vax_stage.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r8_sock_host.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r11_guestnet_host.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/run_r12_spawn_host.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r13_memory_linker.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r15_board_readonly.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tests/test_r15_image_manifest.py
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r7_native_workspace.py \
+            --repo "$GITHUB_WORKSPACE/simhVaxP4" --nuttx "$GITHUB_WORKSPACE/nuttx" \
+            --apps "$GITHUB_WORKSPACE/apps"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r18_autoboot.py --apps "$GITHUB_WORKSPACE/apps"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/stage_native_vax.py \
+            --repo "$GITHUB_WORKSPACE/simhVaxP4" --output "$GITHUB_WORKSPACE/r7_stage"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r13_memory.py \
+            --nuttx "$GITHUB_WORKSPACE/nuttx"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r15_sd_readonly.py \
+            --nuttx "$GITHUB_WORKSPACE/nuttx"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r22_lcd_fallback.py --nuttx "$GITHUB_WORKSPACE/nuttx"
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/prepare_r26_usb.py --repo "$GITHUB_WORKSPACE/simhVaxP4" --nuttx "$GITHUB_WORKSPACE/nuttx" --tinyusb "$GITHUB_WORKSPACE/tinyusb"
+      - name: NuttX CMake ESP32-P4 Tab5 configure
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S nuttx -B build -G Ninja \
+            -DBOARD_CONFIG=esp32p4-tab5:bsd_singleuser \
+            -DNUTTX_APPS_DIR="$GITHUB_WORKSPACE/apps" \
+            -DSIMHP4_NUTTX_REPO_DIR="$GITHUB_WORKSPACE/simhVaxP4" \
+            -DSIMHP4_NUTTX_STAGE_DIR="$GITHUB_WORKSPACE/r7_stage" \
+            -DSIMHP4_TINYUSB_DIR="$GITHUB_WORKSPACE/tinyusb"
+          grep '^CONFIG_EXAMPLES_SIMHP4_BSD=y' build/.config
+          grep '^CONFIG_MM_KERNEL_HEAP=y' build/.config
+          grep '^CONFIG_ESPRESSIF_SPIRAM_USER_HEAP=y' build/.config
+          grep '^CONFIG_ESPRESSIF_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y' build/.config
+          grep '^CONFIG_FS_FAT=y' build/.config
+          grep '^CONFIG_MMCSD_SPI=y' build/.config
+          grep '^CONFIG_ESPRESSIF_SPI3=y' build/.config
+          grep '^CONFIG_BOARD_LATE_INITIALIZE=y' build/.config
+          grep '^CONFIG_INIT_ENTRYPOINT="nsh_main"$' build/.config
+          grep '^CONFIG_SYSTEM_NSH=y$' build/.config
+          grep '^CONFIG_NSH_CONSOLE=y$' build/.config
+          grep '^# CONFIG_SYSTEM_NXINIT is not set$' build/.config
+          grep '^CONFIG_ESP32P4_TAB5_LCD_ST7123=y$' build/.config
+          grep '^CONFIG_FB_UPDATE=y$' build/.config
+          grep '^CONFIG_ESPRESSIF_I2C1=y$' build/.config
+          grep '^CONFIG_ESPRESSIF_I2C1_SDAPIN=0$' build/.config
+          grep '^CONFIG_ESPRESSIF_I2C1_SCLPIN=1$' build/.config
+          grep '^CONFIG_I2C_DRIVER=y$' build/.config
+          echo R25_A164_CONFIG_PASS
+          echo R22_LCD_CONFIG_PASS
+          echo R17_DIRECT_NSH_NO_INIT_RC_CONFIG_PASS
+      - name: Compile 47 VAX sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build --target apps_simhbsd -j 4
+      - name: Link NuttX firmware (no flash)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build -j 4
+          test -s build/nuttx
+          test -s build/nuttx.bin
+          riscv-none-elf-nm --defined-only build/nuttx > build/r16-symbols.txt
+          grep -E '^[0-9a-fA-F]+ T simhp4_board_psram$' build/r16-symbols.txt
+          echo R16_STRONG_BOARD_PSRAM_LINK_PASS
+          grep -E '^[0-9a-fA-F]+ T nsh_main$' build/r16-symbols.txt
+          if grep -E '^[0-9a-fA-F]+ T init_main$' build/r16-symbols.txt; then exit 1; fi
+          echo R17_DIRECT_NSH_LINK_PASS
+          grep -E '^[0-9a-fA-F]+ T simhbsd_main$' build/r16-symbols.txt
+          riscv-none-elf-strings build/nuttx | grep -F 'R18_AUTOBOOT_SIMHBSD_BEGIN' > build/r18-autoboot-proof.txt
+          echo R18_AUTOBOOT_LINK_PASS
+          riscv-none-elf-strings build/nuttx | grep -F 'R21_VAX_HALTED_HOST_RESOURCES_RELEASED' > build/r21-halt-proof.txt
+          echo R21_HALT_REPORT_LINK_PASS
+          grep -E '^[0-9a-fA-F]+ T bsd_lcd_terminal_putc$' build/r16-symbols.txt
+          grep -E '^[0-9a-fA-F]+ T bsd_a164_getc$' build/r16-symbols.txt
+          echo R25_A164_LINK_PASS
+          for sym in bsd_usb_keyboard_getc bsd_usbhs_prepare hcd_init hcd_int_handler tuh_hid_report_received_cb r26_usb_assert_fault; do
+            grep -E "^[0-9a-fA-F]+ [Tt] $sym$" build/r16-symbols.txt
+          done
+          echo R26_REAL_TINYUSB_HOST_LINK_PASS
+          echo R22_LCD_MIRROR_LINK_PASS
+          python3 simhVaxP4/nuttx_bsd_singleuser/tools/make_r15_image_manifest.py \
+            --elf build/nuttx --bin build/nuttx.bin \
+            --revision "$GITHUB_SHA" --output build/simhbsd_r15_manifest.json
+          echo R15_NATIVE_ELF_BIN_PASS_NO_FLASH
+      - name: Report internal SRAM usage after linker attempt
+        if: always()
+        shell: bash
+        run: python3 simhVaxP4/nuttx_bsd_singleuser/tools/report_r11_link_map.py
+      - name: Save NuttX ELF and linker map (build artifacts only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simhbsd-r26-fix3-usb-experimental-elf-bin-map
+          path: |
+            build/nuttx
+            build/nuttx.map
+            build/nuttx.bin
+            build/simhbsd_r15_manifest.json
+          if-no-files-found: ignore
+          retention-days: 7
